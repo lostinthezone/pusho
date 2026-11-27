@@ -92,6 +92,7 @@ func _run() -> void:
 	level._reset_level()
 	check(level.motes[0].body is Sprite2D and level.pool.body is Sprite2D, "Gems and pool use sprites")
 	check(level.motes[0].body.scale == Vector2.ONE * 1.6, "Dew sprites are 60 percent larger")
+	check(is_equal_approx(level.motes[0].shadow.scale.x * 28, level.motes[0].body.scale.x * 10), "Dew shadow matches the visible diamond width, excluding its glow")
 	check(level.pool.z_index < level.bubble_visual.z_index, "Pool renders beneath the bubble")
 	check(level.splash.gravity.y > 0 and level.splash.color.a == 1, "Water droplets use gravity and stay opaque")
 	check(level.splash.initial_velocity_min == 100 and level.splash.initial_velocity_max == 150 and level.splash.lifetime == 1.4, "Seed splash launches higher and lasts through the droplets' fall")

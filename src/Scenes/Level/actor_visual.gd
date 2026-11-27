@@ -83,7 +83,7 @@ func _ready() -> void:
 		"mote":
 			body = _sprite(5, sprite_root)
 			body.scale = Vector2.ONE * 1.6
-			shadow.scale.x *= 1.6
+			shadow.scale.x = 10.0 * body.scale.x / 28.0
 		"pool":
 			body = _sprite(6, sprite_root)
 			body.scale = Vector2.ONE / 0.75

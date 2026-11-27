@@ -4,7 +4,8 @@ Run `Level.tscn` (the project's main scene) in Godot 4.7.2.
 Escort the seed bubble into the Sky Pool. Touch shrine clearings with the bubble
 to save checkpoints; collect five dew motes for a second star and avoid all pops
 for a third. Best stars are saved locally on delivery.
-Dew sprites and their shadows are enlarged for visibility; pickup range is unchanged.
+Dew sprites are enlarged for visibility, with shadows matching the diamond's
+width rather than its glow; pickup range is unchanged.
 The bubble's seed and glow are 60% larger; the revealed delivery seed matches.
 When the bubble pops, its shadow disappears; pop sparkles and the delivery seed
 do not create replacement shadows over the pool.
