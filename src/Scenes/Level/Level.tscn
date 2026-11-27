@@ -1,21 +1,22 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://7ciopwj867j0"]
 
-[ext_resource type="Script" path="res://Scenes/Level/level.gd" id="1_level"]
+[ext_resource type="Script" uid="uid://ysndoo0044dw" path="res://Scenes/Level/level.gd" id="1_level"]
 
-[node name="Level" type="Node2D"]
+[node name="Level" type="Node2D" unique_id=2135605866]
 script = ExtResource("1_level")
 
-[node name="Ground" type="TileMapLayer" parent="."]
+[node name="Ground" type="TileMapLayer" parent="." unique_id=1547491200]
 z_index = -5
 
-[node name="World" type="Node2D" parent="."]
+[node name="World" type="Node2D" parent="." unique_id=1786867449]
 y_sort_enabled = true
 
-[node name="Props" type="TileMapLayer" parent="World"]
+[node name="Props" type="TileMapLayer" parent="World" unique_id=550226984]
+visible = false
 y_sort_enabled = true
 
-[node name="Camera2D" type="Camera2D" parent="."]
+[node name="Camera2D" type="Camera2D" parent="." unique_id=528879151]
 position = Vector2(180, 2080)
 
-[node name="HUD" type="CanvasLayer" parent="."]
+[node name="HUD" type="CanvasLayer" parent="." unique_id=2012759349]
 layer = 100
