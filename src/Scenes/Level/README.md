@@ -18,6 +18,13 @@ data (`height`, `hazard`, `surface`, `wind`, `overhang`). Query and rendering sh
 the same cells. Bees patrol the marked lanes and only pop the bubble.
 All actors sort at their ground origins; Wisp's body uses a looping bone/keyframe
 hover animation with no feet. Only the bubble collides with rocks and thorns.
+Animated visual refreshes are limited to the viewport plus a 90-pixel margin.
+Collected gems are skipped, and shrines redraw only on initial display or state
+changes. Enemy positions and collision checks remain active off-screen.
+Actors, shadows, touch controls, patrol lines, and magic effects use imported
+texture sprites; the breath meter uses a radial TextureProgressBar. The level
+has no custom `_draw()` callbacks or `queue_redraw()` calls. SVG atlases are
+rasterized at import, not drawn as vector geometry each frame.
 
 This is one playable MVP level, not the full multi-level campaign or Garden hub.
 

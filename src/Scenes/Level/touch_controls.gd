@@ -26,14 +26,54 @@ var restart_button: Button
 var panel_tween: Tween
 const STICK_RADIUS: float = 46.0
 const STICK_DEAD_ZONE: float = 0.10
+const TOUCH_ATLAS = preload("res://Assets/Art/touch_atlas.svg")
+var control_art: Node2D
+var stick_sprite: Sprite2D
+var knob_sprite: Sprite2D
+var blow_sprite: Sprite2D
+var blow_label: Label
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	resized.connect(_layout)
+	_build_control_art()
 	_build_menu()
 	_layout()
+
+
+func _build_control_art() -> void:
+	control_art = Node2D.new()
+	add_child(control_art)
+	var sprites: Array[Sprite2D] = []
+	for index in range(3):
+		var sprite := Sprite2D.new()
+		var region := AtlasTexture.new()
+		region.atlas = TOUCH_ATLAS
+		var extent: float = 50 if index == 0 else (22 if index == 1 else 42)
+		region.region = Rect2(index * 128 + 64 - extent, 64 - extent, extent * 2, extent * 2)
+		sprite.texture = region
+		control_art.add_child(sprite)
+		sprites.append(sprite)
+	stick_sprite = sprites[0]
+	knob_sprite = sprites[1]
+	blow_sprite = sprites[2]
+	blow_label = Label.new()
+	blow_label.text = "BLOW"
+	blow_label.add_theme_font_size_override("font_size", 11)
+	blow_label.add_theme_color_override("font_color", Color("#35594f"))
+	blow_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(blow_label)
+
+
+func _update_control_art() -> void:
+	control_art.visible = not paused
+	blow_label.visible = not paused
+	stick_sprite.position = stick_center
+	knob_sprite.position = stick_center + move_value * 28
+	blow_sprite.position = blow_center
+	blow_label.position = blow_center + Vector2(-17, 10)
 
 
 func _style(background: Color, border: Color, radius: int = 18) -> StyleBoxFlat:
@@ -141,7 +181,7 @@ func _layout() -> void:
 		var width: float = minf(300.0, size.x - 36.0)
 		card.position = Vector2((size.x - width) / 2, maxf(80, (size.y - 332) / 2))
 		card.size = Vector2(width, 332)
-	queue_redraw()
+	_update_control_art()
 
 
 func _process(_delta: float) -> void:
@@ -156,7 +196,7 @@ func clear_input() -> void:
 	blow_active = false
 	move_changed.emit(Vector2.ZERO)
 	blow_changed.emit(false)
-	queue_redraw()
+	_update_control_art()
 
 
 func set_paused(value: bool, complete: bool = false, summary: String = "") -> void:
@@ -174,7 +214,7 @@ func set_paused(value: bool, complete: bool = false, summary: String = "") -> vo
 		card.modulate.a = 0.0
 		panel_tween = create_tween()
 		panel_tween.tween_property(card, "modulate:a", 1.0, 0.18)
-	queue_redraw()
+	_update_control_art()
 
 
 func update_status(motes: int, total: int, checkpoint: int, text: String) -> void:
@@ -218,7 +258,7 @@ func _touch(index: int, point: Vector2, pressed: bool) -> void:
 		blow_touch = index
 		blow_active = true
 		blow_changed.emit(true)
-	queue_redraw()
+	_update_control_art()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -234,19 +274,4 @@ func _stick(point: Vector2) -> void:
 	var strength: float = clampf((distance / STICK_RADIUS - STICK_DEAD_ZONE) / (1.0 - STICK_DEAD_ZONE), 0, 1)
 	move_value = offset.normalized() * strength
 	move_changed.emit(move_value)
-	queue_redraw()
-
-
-func _draw() -> void:
-	if paused:
-		return
-	for center in [stick_center, blow_center]:
-		var radius: float = 46 if center == stick_center else 38
-		draw_circle(center + Vector2(0, 3), radius, Color(0.1, 0.2, 0.17, 0.26))
-		draw_circle(center, radius, Color(0.92, 0.96, 0.86, 0.76))
-		draw_arc(center, radius, 0, TAU, 40, Color("#5b8c80"), 2, true)
-	draw_circle(stick_center + move_value * 28, 20, Color("#6c9b89"))
-	draw_circle(stick_center + move_value * 28 + Vector2(-4, -5), 5, Color("#a8c5a5"))
-	draw_arc(blow_center + Vector2(-3, -5), 12, -1.6, 1.6, 20, Color("#47796e"), 3, true)
-	draw_line(blow_center + Vector2(-14, 2), blow_center + Vector2(14, 2), Color("#47796e"), 2)
-	draw_string(ThemeDB.fallback_font, blow_center + Vector2(-17, 22), "BLOW", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#35594f"))
+	_update_control_art()

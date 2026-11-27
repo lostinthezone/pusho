@@ -29,6 +29,9 @@ var bubble_visual: Visual
 var pop_visual: Visual
 var seed_visual: Visual
 var delivery_tween: Tween
+var blow_line: Sprite2D
+var blow_particles: Array[Sprite2D] = []
+var blow_effect: Node2D
 var wisp_position := Vector2(180, 2280)
 var wisp_velocity := Vector2.ZERO
 const WISP_HOVER_HEIGHT: float = 10.0
@@ -65,11 +68,13 @@ var pool: Visual
 func _ready() -> void:
 	_build_map()
 	_build_actors()
+	_build_effects()
 	_build_hud()
 	_add_input_bindings()
 	get_viewport().size_changed.connect(_on_viewport_resized)
 	_on_viewport_resized()
 	_sync_visuals()
+	_update_effects()
 
 
 func _build_map() -> void:
@@ -116,6 +121,8 @@ func _build_map() -> void:
 func _actor(kind: String, point: Vector2) -> Visual:
 	var visual := Visual.new()
 	visual.kind = kind
+	if kind == "shrine":
+		visual.height = 0
 	visual.position = point
 	world.add_child(visual)
 	return visual
@@ -149,6 +156,45 @@ func _build_hud() -> void:
 	touch_controls.reset_pressed.connect(_reset_level)
 
 
+func _build_effects() -> void:
+	blow_effect = Node2D.new()
+	blow_effect.z_index = -1
+	add_child(blow_effect)
+	for origin in enemy_origins:
+		var line := Sprite2D.new()
+		line.texture = preload("res://Assets/Art/breath_line.svg")
+		line.position = origin
+		line.scale = Vector2(170.0 / 8.0, 2.0 / 3.0)
+		line.modulate = Color(0.95, 0.78, 0.41, 0.45 / 0.65)
+		blow_effect.add_child(line)
+	blow_line = Sprite2D.new()
+	blow_line.texture = preload("res://Assets/Art/breath_line.svg")
+	blow_effect.add_child(blow_line)
+	for index in range(4):
+		var particle := Sprite2D.new()
+		particle.texture = Visual.texture(10)
+		particle.scale = Vector2.ONE * (2.0 / 3.0)
+		blow_effect.add_child(particle)
+		blow_particles.append(particle)
+
+
+func _update_effects() -> void:
+	var emitting: bool = _blowing() and pop_age < 0 and not level_complete and bubble_position.distance_to(wisp_position) <= BLOW_RANGE
+	blow_line.visible = emitting
+	for particle in blow_particles:
+		particle.visible = emitting
+	if not emitting:
+		return
+	var start := wisp_position - Vector2(0, WISP_HOVER_HEIGHT + 24)
+	var end := bubble_position - Vector2(0, 12)
+	blow_line.position = (start + end) / 2
+	blow_line.rotation = (end - start).angle()
+	blow_line.scale.x = start.distance_to(end) / 8.0
+	for index in range(blow_particles.size()):
+		var t: float = fposmod(ambient_phase * 0.8 + index * 0.25, 1)
+		blow_particles[index].position = start.lerp(end, t)
+
+
 func _add_input_bindings() -> void:
 	for entry in [["move_left", KEY_LEFT], ["move_right", KEY_RIGHT], ["move_up", KEY_UP], ["move_down", KEY_DOWN], ["blow", KEY_SHIFT], ["pause", KEY_P]]:
 		var event := InputEventKey.new()
@@ -166,7 +212,8 @@ func _physics_process(delta: float) -> void:
 	if pop_age >= 0:
 		pop_age += delta
 		pop_visual.progress = minf(pop_age / POP_DELAY, 1)
-		pop_visual.queue_redraw()
+		if _visual_on_screen(pop_visual):
+			pop_visual.refresh_pop()
 		if pop_age >= POP_DELAY:
 			_respawn_at_checkpoint()
 		return
@@ -181,7 +228,7 @@ func _physics_process(delta: float) -> void:
 		_update_camera(delta)
 		_clamp_player()
 	_sync_visuals()
-	queue_redraw()
+	_update_effects()
 
 
 func _update_wisp(delta: float) -> void:
@@ -271,7 +318,6 @@ func _update_bubble(delta: float) -> void:
 func _update_enemies() -> void:
 	for index in range(enemies.size()):
 		enemies[index].position = enemy_origins[index] + Vector2(sin(enemy_time * 0.8 + index * 2) * 85, 0)
-		enemies[index].refresh(ambient_phase, 14)
 
 
 func _check_checkpoints() -> void:
@@ -303,6 +349,7 @@ func _check_goal() -> void:
 		var stars: int = 1 + int(collected_motes.size() == motes.size()) + int(pop_count == 0)
 		_save_result(stars)
 		touch_controls.clear_input()
+		_update_effects()
 		var center: Vector2 = pool.position + Vector2(0, -8)
 		delivery_tween = create_tween()
 		delivery_tween.tween_method(func(point: Vector2) -> void:
@@ -313,13 +360,15 @@ func _check_goal() -> void:
 			bubble_visual.hide()
 			pop_visual.position = center - Vector2(0, 12)
 			pop_visual.progress = 0
+			pop_visual.refresh_pop()
 			pop_visual.show()
 			seed_visual.position = center - Vector2(0, 8)
 			seed_visual.show()
 		)
 		delivery_tween.tween_method(func(value: float) -> void:
 			pop_visual.progress = value
-			pop_visual.queue_redraw()
+			if _visual_on_screen(pop_visual):
+				pop_visual.refresh_pop()
 			seed_visual.position = center - Vector2(0, 8 * (1 - value))
 			seed_visual.scale = Vector2.ONE * (1 - value * 0.5)
 		, 0.0, 1.0, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -367,11 +416,12 @@ func _start_pop(reason: String) -> void:
 	bubble_visual.hide()
 	pop_visual.position = bubble_position - Vector2(0, 12)
 	pop_visual.progress = 0
+	pop_visual.refresh_pop()
 	pop_visual.show()
 	touch_controls.clear_input()
 	message = reason
 	touch_controls.update_status(collected_motes.size(), motes.size(), checkpoint_index, message)
-	queue_redraw()
+	_update_effects()
 
 
 func _respawn_at_checkpoint() -> void:
@@ -395,7 +445,7 @@ func _respawn_at_checkpoint() -> void:
 	message = "Take a breath. Try again"
 	_clamp_player()
 	_sync_visuals()
-	queue_redraw()
+	_update_effects()
 
 
 func _set_paused(value: bool) -> void:
@@ -434,31 +484,34 @@ func _reset_level() -> void:
 	_sync_visuals()
 
 
+func _visual_on_screen(visual: Visual) -> bool:
+	# Include sprite height, shadows and the pool's wide rim at screen edges.
+	return visual.is_visible_in_tree() and _view_rect().grow(90).has_point(visual.global_position)
+
+
 func _sync_visuals() -> void:
 	wisp_visual.position = wisp_position
 	wisp_visual.progress = breath / BREATH_FULL
-	wisp_visual.refresh(ambient_phase, WISP_HOVER_HEIGHT)
+	if _visual_on_screen(wisp_visual):
+		wisp_visual.refresh(ambient_phase, WISP_HOVER_HEIGHT)
 	bubble_visual.position = bubble_position
 	bubble_visual.strain = close_blow_time / 0.6
-	bubble_visual.refresh(ambient_phase, 12)
+	if _visual_on_screen(bubble_visual):
+		bubble_visual.refresh(ambient_phase, 12)
 	for index in range(shrines.size()):
-		shrines[index].active = index <= checkpoint_index
-		shrines[index].refresh(ambient_phase, 0)
-	for mote in motes:
-		mote.refresh(ambient_phase, 12)
-	pool.refresh(ambient_phase, 0)
+		var active: bool = index <= checkpoint_index
+		if shrines[index].active != active:
+			shrines[index].active = active
+			shrines[index].static_dirty = true
+		if shrines[index].static_dirty and _visual_on_screen(shrines[index]):
+			shrines[index].refresh(ambient_phase, 0)
+			shrines[index].static_dirty = false
+	for index in range(motes.size()):
+		if not collected_motes.has(index) and _visual_on_screen(motes[index]):
+			motes[index].refresh(ambient_phase, 12)
+	for enemy in enemies:
+		if _visual_on_screen(enemy):
+			enemy.refresh(ambient_phase, 14)
+	if _visual_on_screen(pool):
+		pool.refresh(ambient_phase, 0)
 	touch_controls.update_status(collected_motes.size(), motes.size(), checkpoint_index, message)
-
-
-func _draw() -> void:
-	if tile_query == null:
-		return
-	for index in range(enemy_origins.size()):
-		draw_line(enemy_origins[index] - Vector2(85, 0), enemy_origins[index] + Vector2(85, 0), Color(0.95, 0.78, 0.41, 0.45), 2, true)
-	if _blowing() and pop_age < 0 and bubble_position.distance_to(wisp_position) <= BLOW_RANGE:
-		var start := wisp_position - Vector2(0, WISP_HOVER_HEIGHT + 24)
-		var end := bubble_position - Vector2(0, 12)
-		draw_line(start, end, Color(0.85, 0.99, 0.93, 0.65), 3, true)
-		for index in range(4):
-			var t: float = fposmod(ambient_phase * 0.8 + index * 0.25, 1)
-			draw_circle(start.lerp(end, t), 2, Color("#fff1b5"))

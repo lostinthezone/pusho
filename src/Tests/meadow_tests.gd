@@ -44,6 +44,48 @@ func _run() -> void:
 	check(level.world.y_sort_enabled and level.props.y_sort_enabled, "Actors and props are Y-sorted")
 	check(level.wisp_visual.animator.has_animation("hover"), "Wisp has bone/keyframe hover animation")
 	check(level.wisp_visual.animator.is_playing(), "Wisp hovers while idle")
+	check(level.bubble_visual.body is Sprite2D and level.bubble_visual.seed is Sprite2D, "Bubble and seed use textured sprites")
+	check(level.motes[0].body is Sprite2D and level.pool.body is Sprite2D, "Gems and pool use sprites")
+	check(ui.stick_sprite is Sprite2D and ui.knob_sprite is Sprite2D, "Touch joystick uses sprites")
+	check(level.wisp_visual.breath_ring is TextureProgressBar, "Breath ring uses a radial texture control")
+	level.wisp_visual.progress = 0.5
+	level.wisp_visual.refresh(0, level.WISP_HOVER_HEIGHT)
+	check(is_equal_approx(level.wisp_visual.breath_ring.value, 50), "Sprite breath ring tracks breath")
+	level.pop_visual.progress = 0
+	level.pop_visual.refresh_pop()
+	var pop_start: float = level.pop_visual.particles[0].position.length()
+	level.pop_visual.progress = 0.5
+	level.pop_visual.refresh_pop()
+	check(level.pop_visual.particles[0].position.length() > pop_start and level.pop_visual.particles[0].modulate.a == 1, "Pop sprites expand and remain opaque")
+	var distant_mote_phase: float = level.motes[4].phase
+	var distant_enemy_phase: float = level.enemies[0].phase
+	var distant_pool_phase: float = level.pool.phase
+	var shrine_phase: float = level.shrines[0].phase
+	var old_enemy_position: Vector2 = level.enemies[0].position
+	level.ambient_phase += 1.0
+	level.enemy_time += 1.0
+	level._update_enemies()
+	level._sync_visuals()
+	check(level.enemies[0].position != old_enemy_position, "Off-screen enemies keep moving")
+	check(level.enemies[0].phase == distant_enemy_phase, "Off-screen enemies skip visual refresh")
+	check(level.motes[4].phase == distant_mote_phase and level.pool.phase == distant_pool_phase, "Off-screen gems and pool skip refresh")
+	check(level.shrines[0].phase == shrine_phase, "Unchanged static shrine is not refreshed")
+	level.collected_motes.append(0)
+	level.motes[0].hide()
+	var collected_phase: float = level.motes[0].phase
+	level.ambient_phase += 1.0
+	level._sync_visuals()
+	check(level.motes[0].phase == collected_phase, "Collected gem is not refreshed")
+	level.camera.position.y = 400
+	level._sync_visuals()
+	check(level.motes[4].phase == level.ambient_phase and level.pool.phase == level.ambient_phase, "Visuals refresh when entering the viewport")
+	level.checkpoint_index = 1
+	level._sync_visuals()
+	check(level.shrines[1].static_dirty, "Off-screen shrine activation stays pending")
+	level.camera.position.y = 1840
+	level._sync_visuals()
+	check(not level.shrines[1].static_dirty and level.shrines[1].active, "Activated shrine redraws when visible")
+	level._reset_level()
 	check(level.wisp_visual.sprite_root.get_node("Skeleton2D").get_child_count() == 1, "Wisp has only a body bone, no feet")
 	level.wisp_visual.animator.advance(0.6)
 	check(absf(level.wisp_visual.sprite_root.get_node("Skeleton2D/Body").position.y) > 1, "Hover animation visibly bobs the body")
@@ -205,6 +247,9 @@ func _run() -> void:
 
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if args.size() == 2 and args[0] == "--capture":
+		# Show layers only for screenshots, preserving profiling visibility overrides.
+		level.ground.show()
+		level.props.show()
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(args[1] + "\\meadow.png")
 		level.camera.position.y = 1520
