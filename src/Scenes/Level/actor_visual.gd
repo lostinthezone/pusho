@@ -70,8 +70,10 @@ func _ready() -> void:
 			body = _sprite(0, cosmetic)
 			var glow := _sprite(12, cosmetic)
 			glow.position.y = 4
+			glow.scale = Vector2.ONE * 1.6
 			seed = _sprite(8, cosmetic)
 			seed.position.y = 4
+			seed.scale = Vector2.ONE * 1.6
 		"bee":
 			wings = _sprite(2, sprite_root)
 			body = _sprite(1, sprite_root)
@@ -79,6 +81,8 @@ func _ready() -> void:
 			body = _sprite(3, sprite_root)
 		"mote":
 			body = _sprite(5, sprite_root)
+			body.scale = Vector2.ONE * 1.6
+			shadow.scale.x *= 1.6
 		"pool":
 			body = _sprite(6, sprite_root)
 			body.scale = Vector2.ONE / 0.75
@@ -86,6 +90,7 @@ func _ready() -> void:
 			body = _sprite(7, sprite_root)
 		"seed":
 			body = _sprite(8, sprite_root)
+			body.scale = Vector2.ONE * 1.6
 		"pop":
 			for index in range(12):
 				particles.append(_sprite(10, sprite_root))

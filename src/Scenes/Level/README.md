@@ -4,6 +4,8 @@ Run `Level.tscn` (the project's main scene) in Godot 4.7.2.
 Escort the seed bubble into the Sky Pool. Touch shrine clearings with the bubble
 to save checkpoints; collect five dew motes for a second star and avoid all pops
 for a third. Best stars are saved locally on delivery.
+Dew sprites and their shadows are enlarged for visibility; pickup range is unchanged.
+The bubble's seed and glow are 60% larger; the revealed delivery seed matches.
 
 Move with WASD/arrows or the left touch stick. Hold J/Shift/left mouse or the
 Blow touch button. Wisp hovers freely over all tiles; there is no jump action.
