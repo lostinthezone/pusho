@@ -57,6 +57,39 @@ func _run() -> void:
 	level._reset_level()
 	check(level.bubble_visual.body is Sprite2D and level.bubble_visual.seed is Sprite2D, "Bubble and seed use textured sprites")
 	check(level.bubble_visual.seed.scale == Vector2.ONE * 1.6 and level.seed_visual.body.scale == level.bubble_visual.seed.scale, "Larger bubble seed keeps its size when revealed at delivery")
+	var bubble = level.bubble_visual
+	check(bubble.animator.has_animation("float"), "Bubble uses looping keyframe animation")
+	var bubble_ground: Vector2 = level.bubble_position
+	bubble.animator.seek(0, true)
+	bubble.animator.advance(0.8)
+	check(bubble.float_root.position.length() > 1 and bubble.shell.scale != Vector2.ONE, "Bubble keyframes float and wobble the shell")
+	check(absf(bubble.highlights.rotation) > 0.1 and bubble.highlights.get_child_count() == 2, "Separate sprite highlights move around the rim")
+	check(bubble.seed_sway.position.x > 1 and bubble.seed_sway.rotation > 0, "Seed and glow sway together")
+	check(level.bubble_position == bubble_ground and bubble.seed.scale == Vector2.ONE * 1.6, "Animation preserves logical bubble position and seed size")
+	bubble.pulse()
+	bubble.accent.custom_step(0.1)
+	check(bubble.cosmetic.scale.x > 1 and bubble.shell.scale != Vector2.ONE, "Pickup pulse and looping wobble use independent transforms")
+	level._set_paused(true)
+	var frozen_bubble_time: float = bubble.animator.current_animation_position
+	await create_timer(0.1).timeout
+	check(is_equal_approx(bubble.animator.current_animation_position, frozen_bubble_time), "Pause freezes bubble loop")
+	level._set_paused(false)
+	level._set_preferences(true, false)
+	bubble.refresh(level.ambient_phase + 1, 12)
+	check(bubble.float_root.position == Vector2.ZERO and bubble.shell.scale == Vector2.ONE and bubble.seed_sway.position == Vector2(0, 4) and bubble.highlights.rotation == 0, "Reduced motion restores neutral bubble poses")
+	level._set_preferences(false, false)
+	ui.set_preferences(false, false)
+	level._reset_level()
+	check(bubble.animator.current_animation_position == 0, "Recovery resets the bubble loop")
+	var cull_camera: Vector2 = level.camera.position
+	level.camera.position.y = 320
+	level.ambient_phase += 1
+	level._sync_visuals()
+	check(bubble.animator.current_animation_position == 0, "Off-screen bubble animation does not advance")
+	level.camera.position = cull_camera
+	level._sync_visuals()
+	check(bubble.animator.current_animation_position <= 0.05, "Returning bubble resumes without off-screen catch-up")
+	level._reset_level()
 	check(level.motes[0].body is Sprite2D and level.pool.body is Sprite2D, "Gems and pool use sprites")
 	check(level.motes[0].body.scale == Vector2.ONE * 1.6, "Dew sprites are 60 percent larger")
 	check(level.pool.z_index < level.bubble_visual.z_index, "Pool renders beneath the bubble")
@@ -360,6 +393,7 @@ func _run() -> void:
 	check(not level.feedback.frozen and level.splash.speed_scale == 1, "Returning resumes delivery effects")
 	await create_timer(1.7).timeout
 	check(not level.bubble_visual.visible and level.seed_visual.visible, "Centered bubble pops and reveals the seed")
+	check(not level.bubble_visual.shadow.is_visible_in_tree() and not level.pop_visual.shadow.is_visible_in_tree() and not level.seed_visual.shadow.is_visible_in_tree(), "Pool pop removes the bubble shadow without replacement shadows")
 	check(level.seed_visual.z_index > level.pool.z_index, "Delivery seed renders above water")
 	await create_timer(1.1).timeout
 	check(not level.seed_visual.visible and not ui.overlay.visible, "Seed drops before results appear")
@@ -404,6 +438,12 @@ func _run() -> void:
 		level.props.show()
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(args[1] + "\\meadow.png")
+		level.bubble_visual.animator.seek(0, true)
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(args[1] + "\\bubble-neutral.png")
+		level.bubble_visual.animator.advance(0.8)
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(args[1] + "\\bubble-wobble.png")
 		level.bubble_position = level.motes[0].position
 		level._check_motes()
 		level._sync_visuals()

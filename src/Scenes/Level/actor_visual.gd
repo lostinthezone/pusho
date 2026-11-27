@@ -23,6 +23,11 @@ var reduced_motion: bool = false
 var lean: float = 0.0
 var warning: bool = false
 var cosmetic: Node2D
+var float_root: Node2D
+var shell: Node2D
+var seed_sway: Node2D
+var highlights: Node2D
+var bubble_animation_phase: float = 0.0
 
 
 static func texture(cell: int) -> AtlasTexture:
@@ -41,6 +46,7 @@ static func texture(cell: int) -> AtlasTexture:
 		10: extent = Vector2(4, 4)
 		11: extent = Vector2(26, 26)
 		12: extent = Vector2(8, 8)
+		13, 14: extent = Vector2(24, 24)
 	# Tight regions avoid rendering the atlas cells' unused transparent padding.
 	region.region = Rect2(Vector2(cell * 128 + 64, 64) - extent, extent * 2)
 	return region
@@ -59,6 +65,7 @@ func _ready() -> void:
 	shadow = _sprite(9, self)
 	shadow.position = Vector2(1, 3)
 	shadow.scale.x = 1.0 if kind == "bubble" else 12.0 / 14.0
+	shadow.visible = kind not in ["pop", "seed"]
 	sprite_root = Node2D.new()
 	add_child(sprite_root)
 	cosmetic = Node2D.new()
@@ -67,13 +74,7 @@ func _ready() -> void:
 		"wisp":
 			_build_wisp()
 		"bubble":
-			body = _sprite(0, cosmetic)
-			var glow := _sprite(12, cosmetic)
-			glow.position.y = 4
-			glow.scale = Vector2.ONE * 1.6
-			seed = _sprite(8, cosmetic)
-			seed.position.y = 4
-			seed.scale = Vector2.ONE * 1.6
+			_build_bubble()
 		"bee":
 			wings = _sprite(2, sprite_root)
 			body = _sprite(1, sprite_root)
@@ -95,6 +96,68 @@ func _ready() -> void:
 			for index in range(12):
 				particles.append(_sprite(10, sprite_root))
 	refresh(phase, height)
+
+
+func _build_bubble() -> void:
+	float_root = Node2D.new()
+	float_root.name = "Float"
+	sprite_root.add_child(float_root)
+	cosmetic.reparent(float_root)
+	cosmetic.name = "Accent"
+	shell = Node2D.new()
+	shell.name = "Shell"
+	cosmetic.add_child(shell)
+	body = _sprite(0, shell)
+	highlights = Node2D.new()
+	highlights.name = "Highlights"
+	shell.add_child(highlights)
+	_sprite(13, highlights)
+	_sprite(14, highlights)
+	seed_sway = Node2D.new()
+	seed_sway.name = "SeedSway"
+	seed_sway.position.y = 4
+	cosmetic.add_child(seed_sway)
+	var glow := _sprite(12, seed_sway)
+	glow.scale = Vector2.ONE * 1.6
+	seed = _sprite(8, seed_sway)
+	seed.scale = Vector2.ONE * 1.6
+	animator = AnimationPlayer.new()
+	animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	sprite_root.add_child(animator)
+	var animation := Animation.new()
+	animation.length = 3.2
+	animation.loop_mode = Animation.LOOP_LINEAR
+	_bubble_track(animation, "Float:position", [
+		Vector2.ZERO, Vector2(1.2, -1.5), Vector2(0, -2),
+		Vector2(-1.2, 1), Vector2.ZERO
+	])
+	_bubble_track(animation, "Float/Accent/Shell:scale", [
+		Vector2.ONE, Vector2(1.035, 0.97), Vector2.ONE,
+		Vector2(0.97, 1.035), Vector2.ONE
+	])
+	_bubble_track(animation, "Float/Accent/Shell/Highlights:rotation", [
+		0.0, 0.12, 0.0, -0.12, 0.0
+	])
+	_bubble_track(animation, "Float/Accent/SeedSway:position", [
+		Vector2(0, 4), Vector2(1.5, 3), Vector2(0, 4),
+		Vector2(-1.5, 5), Vector2(0, 4)
+	])
+	_bubble_track(animation, "Float/Accent/SeedSway:rotation", [
+		0.0, 0.08, 0.0, -0.08, 0.0
+	])
+	var library := AnimationLibrary.new()
+	library.add_animation("float", animation)
+	animator.add_animation_library("", library)
+	animator.play("float")
+	animator.advance(0)
+
+
+func _bubble_track(animation: Animation, path: String, values: Array) -> void:
+	var track: int = animation.add_track(Animation.TYPE_VALUE)
+	animation.track_set_path(track, NodePath(path))
+	animation.track_set_interpolation_type(track, Animation.INTERPOLATION_CUBIC)
+	for index in range(values.size()):
+		animation.track_insert_key(track, index * 0.8, values[index])
 
 
 func _build_wisp() -> void:
@@ -155,7 +218,9 @@ func refresh(time: float, z: float) -> void:
 			sprite_root.rotation = lean if not reduced_motion else 0.0
 			breath_ring.tint_progress = Color("#e7c17b") if warning else Color.WHITE
 		"bubble":
-			sprite_root.position += Vector2(sin(phase) * 1.5, cos(phase * 0.7) * 1.5)
+			if not reduced_motion:
+				animator.advance(clampf((phase - bubble_animation_phase) / 1.8, 0, 0.05))
+			bubble_animation_phase = phase
 			body.scale = Vector2.ONE * (1 + strain / 11.0)
 			body.modulate = Color("#efc6b9") if strain > 0.3 else Color.WHITE
 		"bee":
@@ -206,6 +271,9 @@ func clear_accent() -> void:
 		accent.kill()
 	cosmetic.scale = Vector2.ONE
 	sprite_root.rotation = 0
+	if kind == "bubble":
+		animator.seek(0, true)
+		bubble_animation_phase = phase
 
 
 func freeze_accent(value: bool) -> void:

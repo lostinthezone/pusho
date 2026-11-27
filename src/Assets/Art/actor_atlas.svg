@@ -1,9 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1664" height="128" viewBox="0 0 1664 128">
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="128" viewBox="0 0 1920 128">
 <!-- Each 128px cell is centered at (64,64). -->
 <g transform="translate(64 64)">
 <circle r="22" fill="#bff0f2" opacity=".18"/><circle r="22" fill="none" stroke="#effff6" stroke-width="1.5"/>
-<path d="M-17-8a19 19 0 0 1 16-11" fill="none" stroke="white" stroke-width="2"/>
-<path d="M20 8a21 21 0 0 1-18 13" fill="none" stroke="#d6b8f7" stroke-width="2" opacity=".7"/>
 </g>
 <g transform="translate(192 64)">
 <ellipse rx="12" ry="9" fill="#f1c965"/><path d="M-4-7v14M3-8v16" stroke="#654e49" stroke-width="4"/>
@@ -35,4 +33,6 @@
 <g transform="translate(1344 64)"><circle r="3" fill="#fff1b5"/></g>
 <g transform="translate(1472 64)"><circle r="24" stroke="#d9efc4" stroke-width="2" fill="none"/></g>
 <g transform="translate(1600 64)"><circle r="7" fill="#ffe67a" opacity=".15"/></g>
+<g transform="translate(1728 64)"><path d="M-17-8a19 19 0 0 1 16-11" fill="none" stroke="white" stroke-width="2"/></g>
+<g transform="translate(1856 64)"><path d="M20 8a21 21 0 0 1-18 13" fill="none" stroke="#d6b8f7" stroke-width="2" opacity=".7"/></g>
 </svg>

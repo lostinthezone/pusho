@@ -6,6 +6,13 @@ to save checkpoints; collect five dew motes for a second star and avoid all pops
 for a third. Best stars are saved locally on delivery.
 Dew sprites and their shadows are enlarged for visibility; pickup range is unchanged.
 The bubble's seed and glow are 60% larger; the revealed delivery seed matches.
+When the bubble pops, its shadow disappears; pop sparkles and the delivery seed
+do not create replacement shadows over the pool.
+The bubble has a gentle AnimationPlayer loop: floating shell wobble, drifting
+rim highlights and seed/glow sway. Loop, strain and one-shot pulse transforms
+are separate, so collisions and pickups cannot overwrite the animation.
+The loop freezes off-screen, on pause and during delivery, resets on recovery,
+and stays in its neutral pose with reduced motion. Physics and size are unchanged.
 
 Move with WASD/arrows or the left touch stick. Hold J/Shift/left mouse or the
 Blow touch button. Wisp hovers freely over all tiles; there is no jump action.
