@@ -1,0 +1,69 @@
+s<svg xmlns="http://www.w3.org/2000/svg" width="384" height="64" viewBox="0 0 384 64">
+  <defs>
+    <g id="robe">
+      <path d="M11 42q-7-4-5-9l7-5M36 30q9 0 7 9l-8 5" fill="#f3d5b0" stroke="#536d77" stroke-width="1.5"/>
+      <path d="M18 29h12l8 24q-14 8-28 0z" fill="#c4e6de" stroke="#456975" stroke-width="2"/>
+      <path d="M20 34l-4 18q9 5 17 0l-7-18" fill="#83bdb5"/>
+      <path d="M15 47q9 4 18 0" fill="none" stroke="#f8efca" stroke-width="2"/>
+    </g>
+    <g id="front">
+      <use href="#robe"/>
+      <path d="M13 22q-7-14 6-18 19-4 18 18l-4 13-5-11z" fill="#5d8390" stroke="#3b596b" stroke-width="2"/>
+      <ellipse cx="24" cy="22" rx="11" ry="12" fill="#f4d8b7"/>
+      <path d="M13 17q2-16 18-9l4 10-10-5-5 5z" fill="#567d8b"/>
+      <path d="M16 9q-3-5 1-7 4 6 10 4" fill="#a8d9ce"/>
+      <circle cx="20" cy="22" r="1.4" fill="#355260"/><circle cx="29" cy="22" r="1.4" fill="#355260"/>
+      <path d="M23 27q2 2 4 0" fill="none" stroke="#b78671" stroke-width="1.2" stroke-linecap="round"/>
+      <ellipse cx="16" cy="26" rx="2" ry="1.2" fill="#e7af9e"/><ellipse cx="33" cy="26" rx="2" ry="1.2" fill="#e7af9e"/>
+      <path d="M16 34l8 4 8-4" fill="none" stroke="#f7edc8" stroke-width="3"/>
+    </g>
+    <g id="front_right">
+      <use href="#robe"/>
+      <path d="M12 24Q7 5 22 4q17-2 16 20l-8 12-16-3z" fill="#5d8390" stroke="#3b596b" stroke-width="2"/>
+      <ellipse cx="28" cy="23" rx="9" ry="11" fill="#f4d8b7"/>
+      <path d="M16 19Q17 3 31 8l7 10-10-5-5 6z" fill="#567d8b"/>
+      <path d="M17 9q-3-5 1-7 4 6 10 4" fill="#a8d9ce"/>
+      <circle cx="26" cy="23" r="1.4" fill="#355260"/><circle cx="34" cy="22" r="1.1" fill="#355260"/>
+      <path d="M30 28q2 1 4-1" fill="none" stroke="#b78671" stroke-width="1.2" stroke-linecap="round"/>
+      <ellipse cx="24" cy="27" rx="2" ry="1.2" fill="#e7af9e"/>
+      <path d="M18 34l9 4 7-5" fill="none" stroke="#f7edc8" stroke-width="3"/>
+    </g>
+    <g id="right">
+      <path d="M18 29h11l7 24q-11 7-23 0z" fill="#c4e6de" stroke="#456975" stroke-width="2"/>
+      <path d="M19 35l-3 17q8 3 16 0l-5-17" fill="#83bdb5"/>
+      <path d="M17 47q8 3 16 0" fill="none" stroke="#f8efca" stroke-width="2"/>
+      <path d="M15 27Q8 6 23 4q14-2 13 18l-6 14-17-2z" fill="#5d8390" stroke="#3b596b" stroke-width="2"/>
+      <path d="M26 12q10 0 10 9l4 4-5 2q1 6-8 7l-6-9z" fill="#f4d8b7"/>
+      <path d="M16 19Q17 4 29 7l7 11-9-4-2 11z" fill="#567d8b"/>
+      <path d="M17 9q-3-5 1-7 4 6 10 4" fill="#a8d9ce"/>
+      <circle cx="33" cy="22" r="1.4" fill="#355260"/>
+      <path d="M33 29h3" stroke="#b78671" stroke-width="1.2" stroke-linecap="round"/>
+      <ellipse cx="30" cy="27" rx="2" ry="1.2" fill="#e7af9e"/>
+      <path d="M26 34l8 6q7-2 8-7" fill="none" stroke="#536d77" stroke-width="6" stroke-linecap="round"/>
+      <path d="M26 34l8 6q7-2 8-7" fill="none" stroke="#f3d5b0" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g id="back_right">
+      <use href="#robe"/>
+      <path d="M30 12q8 2 8 10l3 3-5 3-7 3z" fill="#f4d8b7"/>
+      <path d="M12 26Q7 5 22 4q17-2 15 18l-8 16-15-4z" fill="#5d8390" stroke="#3b596b" stroke-width="2"/>
+      <path d="M17 12q10-5 13 6l-7 16" fill="none" stroke="#739ba5" stroke-width="3"/>
+      <path d="M17 9q-3-5 1-7 4 6 10 4" fill="#a8d9ce"/>
+      <path d="M17 35l9 4 7-5" fill="none" stroke="#f7edc8" stroke-width="3"/>
+    </g>
+    <g id="back">
+      <use href="#robe"/>
+      <path d="M12 25Q7 4 24 4q17 0 13 21l-7 12H18z" fill="#5d8390" stroke="#3b596b" stroke-width="2"/>
+      <path d="M17 12q7-5 14 0M17 19q7-5 14 0M20 27h8" fill="none" stroke="#739ba5" stroke-width="2" stroke-linecap="round"/>
+      <path d="M16 9q-3-5 1-7 4 6 10 4" fill="#a8d9ce"/>
+      <path d="M16 34l8 4 8-4" fill="none" stroke="#f7edc8" stroke-width="3"/>
+    </g>
+  </defs>
+  <use href="#right"/>
+  <use href="#front_right" transform="translate(48 0)"/>
+  <use href="#front" transform="translate(96 0)"/>
+  <use href="#front_right" transform="translate(192 0) scale(-1 1)"/>
+  <use href="#right" transform="translate(240 0) scale(-1 1)"/>
+  <use href="#back_right" transform="translate(288 0) scale(-1 1)"/>
+  <use href="#back" transform="translate(288 0)"/>
+  <use href="#back_right" transform="translate(336 0)"/>
+</svg>

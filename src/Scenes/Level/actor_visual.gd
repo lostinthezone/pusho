@@ -1,6 +1,8 @@
 extends Node2D
 
 const ATLAS = preload("res://Assets/Art/actor_atlas.svg")
+const WISP_DIRECTIONS = preload("res://Assets/Art/wisp_directions.svg")
+var facing: int = 6
 var kind: String = "bubble"
 var phase: float = 0.0
 var height: float = 12.0
@@ -100,11 +102,13 @@ func _build_wisp() -> void:
 	bone.set_autocalculate_length_and_angle(false)
 	bone.set_length(24.0)
 	skeleton.add_child(bone)
-	var sprite := Sprite2D.new()
-	sprite.texture = preload("res://Assets/Art/wisp.svg")
-	sprite.position.y = -27.0
-	sprite.scale = Vector2(0.72, 0.72)
-	bone.add_child(sprite)
+	body = Sprite2D.new()
+	body.texture = WISP_DIRECTIONS
+	body.hframes = 8
+	body.frame = facing
+	body.position.y = -27.0
+	body.scale = Vector2(0.72, 0.72)
+	bone.add_child(body)
 	breath_ring = TextureProgressBar.new()
 	breath_ring.texture_progress = texture(11)
 	breath_ring.fill_mode = TextureProgressBar.FILL_CLOCKWISE
@@ -141,6 +145,7 @@ func refresh(time: float, z: float) -> void:
 	sprite_root.position = Vector2(0, -height)
 	match kind:
 		"wisp":
+			body.frame = facing
 			breath_ring.value = progress * 100
 			sprite_root.rotation = lean if not reduced_motion else 0.0
 			breath_ring.tint_progress = Color("#e7c17b") if warning else Color.WHITE
@@ -161,6 +166,12 @@ func refresh(time: float, z: float) -> void:
 			sprite_root.position = Vector2.ZERO
 		"pop":
 			refresh_pop()
+
+
+func face_toward(direction: Vector2) -> void:
+	if direction.length_squared() > 0.001:
+		facing = posmod(int(round(direction.angle() / (PI / 4))), 8)
+		body.frame = facing
 
 
 func refresh_pop() -> void:

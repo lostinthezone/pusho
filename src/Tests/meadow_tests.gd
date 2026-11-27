@@ -49,6 +49,12 @@ func _run() -> void:
 	check(level.world.y_sort_enabled and level.props.y_sort_enabled, "Actors and props are Y-sorted")
 	check(level.wisp_visual.animator.has_animation("hover"), "Wisp has bone/keyframe hover animation")
 	check(level.wisp_visual.animator.is_playing(), "Wisp hovers while idle")
+	check(level.wisp_visual.body.hframes == 8, "Spirit has eight directional sprite poses")
+	for direction_index in range(8):
+		level.bubble_position = level.wisp_position + Vector2.from_angle(direction_index * PI / 4) * 80
+		level._sync_visuals()
+		check(level.wisp_visual.body.frame == direction_index, "Spirit faces the bubble in direction %d" % direction_index)
+	level._reset_level()
 	check(level.bubble_visual.body is Sprite2D and level.bubble_visual.seed is Sprite2D, "Bubble and seed use textured sprites")
 	check(level.motes[0].body is Sprite2D and level.pool.body is Sprite2D, "Gems and pool use sprites")
 	check(level.pool.z_index < level.bubble_visual.z_index, "Pool renders beneath the bubble")
@@ -281,6 +287,8 @@ func _run() -> void:
 	level._reset_level()
 	level.touch_blow = true
 	level._update_bubble(0.1)
+	level._update_effects()
+	check(level.blow_line.visible and level.blow_line.scale.y > 2.5 and level.blow_particles[0].scale.x > 1, "Breath has a wider stream and larger sparkles")
 	check(level.camera_started and level.bubble_velocity.y < 0, "Blow starts upward travel")
 	level.touch_blow = false
 	var old_camera_y: float = level.camera.position.y

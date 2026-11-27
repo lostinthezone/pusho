@@ -18,6 +18,9 @@ data (`height`, `hazard`, `surface`, `wind`, `overhang`). Query and rendering sh
 the same cells. Bees patrol the marked lanes and only pop the bubble.
 All actors sort at their ground origins; Wisp's body uses a looping bone/keyframe
 hover animation with no feet. Only the bubble collides with rocks and thorns.
+Wisp uses an eight-pose sprite atlas (front, back, side and diagonal views),
+always facing the bubble rather than its movement direction. The breath stream
+is wider with faster, larger opaque sparkles; its gameplay force is unchanged.
 Animated visual refreshes are limited to the viewport plus a 90-pixel margin.
 Collected gems are skipped, and shrines redraw only on initial display or state
 changes. Enemy positions and collision checks remain active off-screen.

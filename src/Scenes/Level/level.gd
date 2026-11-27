@@ -265,6 +265,7 @@ func _build_effects() -> void:
 		blow_effect.add_child(line)
 	blow_line = Sprite2D.new()
 	blow_line.texture = preload("res://Assets/Art/breath_line.svg")
+	blow_line.modulate = Color("#e2fff3")
 	blow_effect.add_child(blow_line)
 	for index in range(4):
 		var particle := Sprite2D.new()
@@ -281,15 +282,19 @@ func _update_effects() -> void:
 		particle.visible = emitting
 	if not emitting:
 		return
-	var start := wisp_position - Vector2(0, WISP_HOVER_HEIGHT + 24)
+	var aim: Vector2 = (bubble_position - wisp_position).normalized()
+	var start := wisp_position - Vector2(0, WISP_HOVER_HEIGHT + 24) + aim * 10
 	var end := bubble_position - Vector2(0, 12)
 	blow_line.position = (start + end) / 2
 	blow_line.rotation = (end - start).angle()
 	blow_line.scale.x = start.distance_to(end) / 8.0
+	blow_line.scale.y = 1.6 + breath / BREATH_FULL * 1.4
 	for index in range(blow_particles.size()):
-		var t: float = fposmod(ambient_phase * 0.8 + index * 0.25, 1)
-		blow_particles[index].position = start.lerp(end, t)
-		blow_particles[index].scale = Vector2.ONE * (0.35 + breath / BREATH_FULL * 0.32)
+		var t: float = fposmod(ambient_phase * 1.8 + index * 0.25, 1)
+		var spread: float = sin(ambient_phase * 5 + index * PI) * 3 * sin(t * PI)
+		blow_particles[index].position = start.lerp(end, t) + (end - start).normalized().orthogonal() * spread
+		blow_particles[index].scale = Vector2.ONE * (0.65 + breath / BREATH_FULL * 0.5)
+		blow_particles[index].modulate = Color("#e2fff3")
 
 
 func _add_input_bindings() -> void:
@@ -499,6 +504,7 @@ func _check_goal() -> void:
 		delivery_tween.tween_method(func(point: Vector2) -> void:
 			bubble_position = point
 			bubble_visual.position = point
+			wisp_visual.face_toward(point - wisp_position)
 		, bubble_position, center, 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		delivery_tween.tween_interval(0.4)
 		delivery_tween.tween_callback(func() -> void:
@@ -748,6 +754,7 @@ func _visual_on_screen(visual: Visual) -> bool:
 
 func _sync_visuals() -> void:
 	wisp_visual.position = wisp_position
+	wisp_visual.face_toward(bubble_position - wisp_position)
 	wisp_visual.progress = breath / BREATH_FULL
 	wisp_visual.lean = clampf(wisp_velocity.x / MOVE_SPEED * 0.08 + (0.025 if _blowing() else 0.0), -0.1, 0.1)
 	wisp_visual.warning = breath < BREATH_FULL * 0.2
