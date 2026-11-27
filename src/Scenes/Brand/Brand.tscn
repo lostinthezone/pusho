@@ -1,0 +1,73 @@
+[gd_scene format=3 uid="uid://da6n6vd536mhs"]
+
+[ext_resource type="Texture2D" uid="uid://dw8vt4nupad6j" path="res://Assets/Art/logo.png" id="1_akaop"]
+[ext_resource type="Script" uid="uid://batvej2qdv7ab" path="res://Scenes/Brand/logo.gd" id="2_lxs8s"]
+
+[sub_resource type="Animation" id="Animation_lxs8s"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Logo:scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0),
+"points": PackedFloat32Array(1, -0.25, 0, 0.25, 0),
+"times": PackedFloat32Array(0)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Logo:scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0),
+"points": PackedFloat32Array(1, -0.25, 0, 0.25, 0),
+"times": PackedFloat32Array(0)
+}
+
+[sub_resource type="Animation" id="Animation_p43mo"]
+resource_name = "pulse"
+loop_mode = 1
+step = 0.5
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Logo:scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 3, 2),
+"points": PackedFloat32Array(1, -0.25, 0, 0.066509515, 0.26817393, 1.4704847, -0.11424482, -0.0076926947, 0.11424482, 0.0076926947, 1.0044472, -0.028961003, 0.21676159, 0, 0),
+"times": PackedFloat32Array(0, 0.5, 0.999415)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Logo:scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 3, 2),
+"points": PackedFloat32Array(1, -0.25, 0, 0.11705674, -0.20870179, 0.5962127, -0.125, 0, 0.125, 0, 1.0044472, -0.098131, -0.2275998, 0, 0),
+"times": PackedFloat32Array(0, 0.5, 0.99945915)
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_ttpdv"]
+_data = {
+&"RESET": SubResource("Animation_lxs8s"),
+&"pulse": SubResource("Animation_p43mo")
+}
+
+[node name="Brand" type="Node2D" unique_id=499805625]
+
+[node name="Logo" type="Sprite2D" parent="." unique_id=764144192]
+position = Vector2(376, 238)
+texture = ExtResource("1_akaop")
+script = ExtResource("2_lxs8s")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=523526366]
+libraries/ = SubResource("AnimationLibrary_ttpdv")
+autoplay = &"pulse"

@@ -1,0 +1,41 @@
+Designing a testable architecture in Godot requires breaking the default habit of stuffing game logic, state management, and engine-dependent nodes into a single script. Because Godot's lifecycle methods (_ready, _process) and nodes depend heavily on a running scene tree, writing unit tests for tightly coupled scripts becomes incredibly difficult.
+To achieve testability, you must decouple your core game rules from the visual engine representation.
+
+
+
+ Golden Rules for "Multiplayer Ready" Code
+• Never use get_tree().change_scene_to_file(): As established in your centralized game handler, manage levels by instantiating them inside a persistent world container scene. Tearing down the whole scene tree cuts socket connections instantly.
+• Isolate UI Controllers: Keep your HUD and menu panels in a completely distinct CanvasLayer. The UI should read data from the local player's simulation layer using signals, rather than the player code pushing state changes directly out to a specific UI node path.
+• Deterministic Spawning: Use a central factory or a layout registry to spawn entities like projectiles, loot drops, or enemies, rather than letting scripts arbitrarily call get_parent().add_child(). This makes it trivial to hook Godot 4’s MultiplayerSpawner into your workflow down the road.
+
+
+1 The Core Architecture: The Split-Actor Pattern
+
+Instead of putting all your character code into one giant script on your player node, split the node structure using Composition.
+
+📁 PlayerEntity (CharacterBody3D or 2D) -> [Simulation Layer: PlayerSimulation.gd]
+├── ⚙️ InputDevice                      -> [Input Layer: LocalInputDevice.gd]
+└── 🎨 Visuals (Node3D or 2D)           -> [Presentation Layer: PlayerVisuals.gd]
+
+Step 1: The Input Layer (The "Intent")
+
+Your player simulation should never call Input.is_action_pressed() directly. Instead, create a lightweight object or custom resource to hold raw intent.
+
+
+Step 2: The Simulation Layer (The "Logic")
+
+The simulation layer is completely blind to how the inputs got there. It simply consumes a PlayerInputData object and executes pure math.
+
+
+Step 3: The Presentation Layer (The "Visuals")
+
+The presentation layer listens to the simulation layer via signals or reads its properties to drive animations and audio. It never modifies gameplay variables.
+
+
+
+rules - if and when concepts, unit of logic
+mechanics - unit of "gameplay", verbs - (attack, collect)
+
+
+vAlG0IgnK370HaCnV1mTSuhdAVrRU4fWSV6cRZl8qqWiRDGm#qYchina1Pl7k_Fv3orzxkBapQtANTBDBwFv51Rn5jbk
+
