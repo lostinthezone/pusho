@@ -46,6 +46,8 @@ func _run() -> void:
 	check(level.wisp_visual.animator.is_playing(), "Wisp hovers while idle")
 	check(level.bubble_visual.body is Sprite2D and level.bubble_visual.seed is Sprite2D, "Bubble and seed use textured sprites")
 	check(level.motes[0].body is Sprite2D and level.pool.body is Sprite2D, "Gems and pool use sprites")
+	check(level.pool.z_index < level.bubble_visual.z_index, "Pool renders beneath the bubble")
+	check(level.splash.gravity.y > 0 and level.splash.color.a == 1, "Water droplets use gravity and stay opaque")
 	check(ui.stick_sprite is Sprite2D and ui.knob_sprite is Sprite2D, "Touch joystick uses sprites")
 	check(level.wisp_visual.breath_ring is TextureProgressBar, "Breath ring uses a radial texture control")
 	level.wisp_visual.progress = 0.5
@@ -217,10 +219,12 @@ func _run() -> void:
 	level.bubble_position = level.pool.position
 	level._check_goal()
 	check(level.level_complete and not ui.overlay.visible, "Delivery delays the completion panel")
-	await create_timer(0.6).timeout
+	await create_timer(1.7).timeout
 	check(not level.bubble_visual.visible and level.seed_visual.visible, "Centered bubble pops and reveals the seed")
-	await create_timer(0.6).timeout
+	check(level.seed_visual.z_index > level.pool.z_index, "Delivery seed renders above water")
+	await create_timer(1.1).timeout
 	check(not level.seed_visual.visible and not ui.overlay.visible, "Seed drops before results appear")
+	check(level.splash.emitting, "Seed landing triggers the splash")
 	await create_timer(2.0).timeout
 	check(level.level_complete and ui.overlay.visible and not ui.resume_button.visible, "Delivery opens a completion panel")
 	check(FileAccess.file_exists(save_path), "Delivery persists results")

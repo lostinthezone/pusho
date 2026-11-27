@@ -25,6 +25,9 @@ Actors, shadows, touch controls, patrol lines, and magic effects use imported
 texture sprites; the breath meter uses a radial TextureProgressBar. The level
 has no custom `_draw()` callbacks or `queue_redraw()` calls. SVG atlases are
 rasterized at import, not drawn as vector geometry each frame.
+Pool delivery centers the bubble above the water, pops it, drops the seed,
+and triggers opaque gravity-driven droplets and expanding water ripples.
+Results appear two seconds after landing; collecting dew briefly pulses the bubble.
 
 This is one playable MVP level, not the full multi-level campaign or Garden hub.
 

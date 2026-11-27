@@ -29,6 +29,9 @@ var bubble_visual: Visual
 var pop_visual: Visual
 var seed_visual: Visual
 var delivery_tween: Tween
+var splash: CPUParticles2D
+var splash_tween: Tween
+var pickup_tween: Tween
 var blow_line: Sprite2D
 var blow_particles: Array[Sprite2D] = []
 var blow_effect: Node2D
@@ -139,6 +142,7 @@ func _build_actors() -> void:
 		for column in [1, 7]:
 			_actor("flower", Vector2(column * 40 + 20, row * 40 + 20))
 	pool = _actor("pool", Vector2(180, 180))
+	pool.z_index = -1
 	wisp_visual = _actor("wisp", wisp_position)
 	bubble_visual = _actor("bubble", bubble_position)
 	pop_visual = _actor("pop", bubble_position)
@@ -157,6 +161,23 @@ func _build_hud() -> void:
 
 
 func _build_effects() -> void:
+	splash = CPUParticles2D.new()
+	splash.name = "WaterSplash"
+	splash.emitting = false
+	splash.one_shot = true
+	splash.amount = 20
+	splash.lifetime = 0.7
+	splash.explosiveness = 1.0
+	splash.direction = Vector2.UP
+	splash.spread = 65
+	splash.initial_velocity_min = 45
+	splash.initial_velocity_max = 90
+	splash.gravity = Vector2(0, 180)
+	splash.scale_amount_min = 0.55
+	splash.scale_amount_max = 1.0
+	splash.texture = Visual.texture(10)
+	splash.color = Color("#b7ecea")
+	add_child(splash)
 	blow_effect = Node2D.new()
 	blow_effect.z_index = -1
 	add_child(blow_effect)
@@ -339,6 +360,12 @@ func _check_motes() -> void:
 			collected_motes.append(index)
 			motes[index].hide()
 			message = "Dew collected"
+			if pickup_tween != null:
+				pickup_tween.kill()
+			bubble_visual.scale = Vector2.ONE
+			pickup_tween = create_tween()
+			pickup_tween.tween_property(bubble_visual, "scale", Vector2.ONE * 1.08, 0.1)
+			pickup_tween.tween_property(bubble_visual, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_SINE)
 
 
 func _check_goal() -> void:
@@ -346,6 +373,13 @@ func _check_goal() -> void:
 		level_complete = true
 		bubble_velocity = Vector2.ZERO
 		world.process_mode = Node.PROCESS_MODE_DISABLED
+		if pickup_tween != null:
+			pickup_tween.kill()
+		bubble_visual.scale = Vector2.ONE
+		# Arrival uses explicit layering rather than the pool's ground Y.
+		bubble_visual.z_index = 1
+		seed_visual.z_index = 1
+		pop_visual.z_index = 1
 		var stars: int = 1 + int(collected_motes.size() == motes.size()) + int(pop_count == 0)
 		_save_result(stars)
 		touch_controls.clear_input()
@@ -355,31 +389,46 @@ func _check_goal() -> void:
 		delivery_tween.tween_method(func(point: Vector2) -> void:
 			bubble_position = point
 			bubble_visual.position = point
-		, bubble_position, center, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		, bubble_position, center, 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		delivery_tween.tween_interval(0.4)
 		delivery_tween.tween_callback(func() -> void:
 			bubble_visual.hide()
 			pop_visual.position = center - Vector2(0, 12)
 			pop_visual.progress = 0
 			pop_visual.refresh_pop()
 			pop_visual.show()
-			seed_visual.position = center - Vector2(0, 8)
+			seed_visual.position = center - Vector2(0, 20)
 			seed_visual.show()
 		)
 		delivery_tween.tween_method(func(value: float) -> void:
 			pop_visual.progress = value
 			if _visual_on_screen(pop_visual):
 				pop_visual.refresh_pop()
-			seed_visual.position = center - Vector2(0, 8 * (1 - value))
+			seed_visual.position = center - Vector2(0, 20 * (1 - value))
 			seed_visual.scale = Vector2.ONE * (1 - value * 0.5)
-		, 0.0, 1.0, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		, 0.0, 1.0, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		delivery_tween.tween_callback(func() -> void:
 			pop_visual.hide()
 			seed_visual.hide()
+			_splash_pool(center)
 		)
 		delivery_tween.tween_interval(2.0)
 		delivery_tween.tween_callback(func() -> void:
 			touch_controls.set_paused(true, true, "%d / 3 stars   |   Dew %d / %d\n%d pops. Your seed is planted." % [stars, collected_motes.size(), motes.size(), pop_count])
 		)
+
+
+func _splash_pool(center: Vector2) -> void:
+	splash.position = center
+	splash.restart()
+	splash.emitting = true
+	if splash_tween != null:
+		splash_tween.kill()
+	pool.ripple.scale = Vector2.ONE * 0.4
+	pool.ripple.modulate = Color("#e9f4d7")
+	splash_tween = create_tween().set_parallel(true)
+	splash_tween.tween_property(pool.ripple, "scale", Vector2(2.1, 0.85), 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	splash_tween.tween_property(pool.ripple, "modulate:a", 0.0, 0.8)
 
 
 func _save_result(stars: int) -> void:
@@ -462,6 +511,18 @@ func _notification(what: int) -> void:
 
 
 func _reset_level() -> void:
+	if splash_tween != null:
+		splash_tween.kill()
+	if pickup_tween != null:
+		pickup_tween.kill()
+	splash.emitting = false
+	splash.restart()
+	splash.emitting = false
+	bubble_visual.z_index = 0
+	seed_visual.z_index = 0
+	pop_visual.z_index = 0
+	bubble_visual.scale = Vector2.ONE
+	pool.ripple.modulate = Color("#e9f4d7")
 	if delivery_tween != null:
 		delivery_tween.kill()
 	seed_visual.hide()

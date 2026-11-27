@@ -12,7 +12,6 @@ z_index = -5
 y_sort_enabled = true
 
 [node name="Props" type="TileMapLayer" parent="World" unique_id=550226984]
-visible = false
 y_sort_enabled = true
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=528879151]
