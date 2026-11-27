@@ -39,6 +39,7 @@ func _run() -> void:
 	ui.set_preferences(false, false)
 	check(ui.size.x >= 360 and ui.size.y >= 640, "HUD fills the viewport")
 	check(ui.get_parent() is CanvasLayer, "HUD is camera independent")
+	check(ui.ready_label.visible and ui.ready_label.text.begins_with("READY"), "Start displays a ready message")
 	check(ui.pause_button.position.x > ui.size.x / 2, "Pause is on the right")
 	check(ui.get_rect().has_point(ui.stick_center), "Joystick is in the viewport")
 	check(ui.get_rect().has_point(ui.blow_center), "Blow button is in the viewport")
@@ -326,6 +327,11 @@ func _run() -> void:
 	level._update_effects()
 	check(level.blow_line.visible and level.blow_line.scale.y > 2.5 and level.blow_particles[0].scale.x > 1, "Breath has a wider stream and larger sparkles")
 	check(level.camera_started and level.bubble_velocity.y < 0, "Blow starts upward travel")
+	check(ui.ready_tween != null and ui.ready_label.visible, "Blow starts fading the ready message")
+	ui.ready_tween.custom_step(0.15)
+	check(ui.ready_label.modulate.a > 0 and ui.ready_label.modulate.a < 1, "Ready message fades smoothly")
+	ui.ready_tween.custom_step(0.3)
+	check(not ui.ready_label.visible, "Ready message hides after fading")
 	level.touch_blow = false
 	var old_camera_y: float = level.camera.position.y
 	level._update_camera(1)
@@ -377,6 +383,13 @@ func _run() -> void:
 	await process_frame
 	check(not level.paused and not ui.overlay.visible, "Touch restart closes pause menu")
 	check(level.checkpoint_index == 0 and level.pop_count == 0 and level.collected_motes.is_empty(), "Restart resets all progress")
+	check(ui.ready_label.visible, "Restart displays ready message again")
+	check(ui.ready_label.modulate.a == 1, "Restart restores ready message opacity")
+	level.bubble_position = level.wisp_position + Vector2(0, -200)
+	level.touch_blow = true
+	level._update_bubble(0)
+	check(not ui.ready_message, "Blow fades ready message even outside bubble range")
+	level._reset_level()
 
 	var save_path: String = "user://meadow_progress.json"
 	var existed: bool = FileAccess.file_exists(save_path)

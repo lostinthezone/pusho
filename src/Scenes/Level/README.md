@@ -22,6 +22,9 @@ small dead zone, and keeps its center fixed until you release that touch.
 Escape/P or the top-right pause button opens resume/restart controls.
 The camera starts on the first successful blow, scrolls slowly, and catches up
 near the upper edge. Wisp remains inside the visible viewport.
+A centered READY message appears on start/restart and fades over 0.35 seconds
+when Blow is pressed, even outside bubble range. It does not block movement
+and is hidden while paused.
 
 Ground and props use TileMapLayer and a shared SVG atlas with TileSet custom
 data (`height`, `hazard`, `surface`, `wind`, `overhang`). Query and rendering share

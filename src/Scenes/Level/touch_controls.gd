@@ -43,6 +43,9 @@ var stars: Array[TextureRect] = []
 var stars_tween: Tween
 var counter_tween: Tween
 var fps_elapsed: float = 0.0
+var ready_label: Label
+var ready_message: bool = true
+var ready_tween: Tween
 
 
 func _ready() -> void:
@@ -50,6 +53,15 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	resized.connect(_layout)
 	_build_control_art()
+	ready_label = Label.new()
+	ready_label.text = "READY\nHold Blow to begin"
+	ready_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ready_label.add_theme_font_size_override("font_size", 24)
+	ready_label.add_theme_color_override("font_color", Color("#fff5db"))
+	ready_label.add_theme_color_override("font_shadow_color", Color("#314c40"))
+	ready_label.add_theme_constant_override("shadow_offset_y", 2)
+	ready_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(ready_label)
 	_build_menu()
 	_layout()
 
@@ -210,6 +222,8 @@ func _layout() -> void:
 	if stick_touch == -1:
 		stick_center = stick_home
 	blow_center = Vector2(size.x - 66, size.y - 86)
+	ready_label.position = Vector2(18, size.y * 0.35)
+	ready_label.size.x = size.x - 36
 	if pause_button != null:
 		pause_button.position = Vector2(size.x - 60, 16)
 		pause_button.size = Vector2(44, 44)
@@ -244,6 +258,7 @@ func clear_input() -> void:
 func set_paused(value: bool, complete: bool = false, summary: String = "", earned: int = 0) -> void:
 	clear_input()
 	paused = value
+	ready_label.visible = (ready_message or ready_label.modulate.a > 0) and not paused
 	overlay.visible = value
 	pause_button.visible = not value
 	if stars_tween != null:
@@ -267,6 +282,21 @@ func set_paused(value: bool, complete: bool = false, summary: String = "", earne
 		panel_tween = create_tween()
 		panel_tween.tween_property(card, "modulate:a", 1.0, 0.1 if reduced_motion else 0.18)
 	_update_control_art()
+
+
+func show_ready(value: bool) -> void:
+	if not value and not ready_message:
+		return
+	if ready_tween != null:
+		ready_tween.kill()
+	ready_message = value
+	if value:
+		ready_label.modulate.a = 1
+		ready_label.visible = not paused
+	else:
+		ready_tween = create_tween()
+		ready_tween.tween_property(ready_label, "modulate:a", 0.0, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		ready_tween.tween_callback(ready_label.hide)
 
 
 func set_preferences(motion: bool, mute: bool) -> void:

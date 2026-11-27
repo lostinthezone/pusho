@@ -400,6 +400,8 @@ func _update_bubble(delta: float) -> void:
 	var direction := bubble_position - wisp_position
 	var distance: float = direction.length()
 	var held: bool = Input.is_action_pressed("blow") or touch_blow
+	if held:
+		touch_controls.show_ready(false)
 	if _blowing():
 		breath = maxf(0, breath - delta)
 		if breath == 0:
@@ -636,7 +638,7 @@ func _set_paused(value: bool) -> void:
 	feedback.set_frozen(value)
 	splash.speed_scale = 0.0 if value else 1.0
 	pool_magic.speed_scale = 0.0 if value else 1.0
-	for tween in [shrine_tween, ring_tween, camera_tween, touch_controls.counter_tween]:
+	for tween in [shrine_tween, ring_tween, camera_tween, touch_controls.counter_tween, touch_controls.ready_tween]:
 		if tween != null and tween.is_valid():
 			if value:
 				tween.pause()
@@ -742,6 +744,7 @@ func _reset_level() -> void:
 	_update_enemies()
 	touch_controls.set_paused(false)
 	_respawn_at_checkpoint()
+	touch_controls.show_ready(true)
 	feedback.play("tap")
 	message = "Stand below the bubble and hold Blow"
 	_sync_visuals()
