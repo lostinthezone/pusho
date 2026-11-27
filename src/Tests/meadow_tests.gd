@@ -53,6 +53,7 @@ func _run() -> void:
 	check(level.motes[0].body is Sprite2D and level.pool.body is Sprite2D, "Gems and pool use sprites")
 	check(level.pool.z_index < level.bubble_visual.z_index, "Pool renders beneath the bubble")
 	check(level.splash.gravity.y > 0 and level.splash.color.a == 1, "Water droplets use gravity and stay opaque")
+	check(level.splash.initial_velocity_min == 100 and level.splash.initial_velocity_max == 150 and level.splash.lifetime == 1.4, "Seed splash launches higher and lasts through the droplets' fall")
 	check(level.feedback.LIMIT + level.pool_magic.amount + level.splash.amount + level.pop_visual.particles.size() + level.blow_particles.size() + level.TRAIL_LIMIT <= 64, "Combined particle and flower budget remains capped")
 	check(level.pool_magic.direction == Vector2.UP and level.pool_magic.spread == 0 and level.pool_magic.gravity == Vector2.ZERO, "Pool magic travels straight upward")
 	check(level.pool_magic.color.a == 1 and not level.pool_magic.emitting, "Pool magic is opaque and skips off-screen emission")

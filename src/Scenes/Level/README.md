@@ -26,7 +26,8 @@ texture sprites; the breath meter uses a radial TextureProgressBar. The level
 has no custom `_draw()` callbacks or `queue_redraw()` calls. SVG atlases are
 rasterized at import, not drawn as vector geometry each frame.
 Pool delivery centers the bubble above the water, pops it, drops the seed,
-and triggers opaque gravity-driven droplets. The pool has no yellow ring;
+and triggers opaque gravity-driven droplets launched at 100-150 pixels/second,
+lasting 1.4 seconds so the higher splash can fall back. The pool has no yellow ring;
 eight opaque magic sparkles rise straight upward from its water, with no
 sideways spread or gravity. Emission is skipped off-screen and frozen on pause.
 Results appear two seconds after landing; collecting dew briefly pulses the bubble.

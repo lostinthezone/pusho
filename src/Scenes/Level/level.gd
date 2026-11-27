@@ -223,12 +223,12 @@ func _build_effects() -> void:
 	splash.emitting = false
 	splash.one_shot = true
 	splash.amount = 20
-	splash.lifetime = 0.7
+	splash.lifetime = 1.4
 	splash.explosiveness = 1.0
 	splash.direction = Vector2.UP
 	splash.spread = 65
-	splash.initial_velocity_min = 45
-	splash.initial_velocity_max = 90
+	splash.initial_velocity_min = 100
+	splash.initial_velocity_max = 150
 	splash.gravity = Vector2(0, 180)
 	splash.scale_amount_min = 0.55
 	splash.scale_amount_max = 1.0
