@@ -13,10 +13,14 @@ var animator: AnimationPlayer
 var body: Sprite2D
 var wings: Sprite2D
 var seed: Sprite2D
-var ripple: Sprite2D
 var breath_ring: TextureProgressBar
 var particles: Array[Sprite2D] = []
 var shadow: Sprite2D
+var accent: Tween
+var reduced_motion: bool = false
+var lean: float = 0.0
+var warning: bool = false
+var cosmetic: Node2D
 
 
 static func texture(cell: int) -> AtlasTexture:
@@ -55,14 +59,16 @@ func _ready() -> void:
 	shadow.scale.x = 1.0 if kind == "bubble" else 12.0 / 14.0
 	sprite_root = Node2D.new()
 	add_child(sprite_root)
+	cosmetic = Node2D.new()
+	sprite_root.add_child(cosmetic)
 	match kind:
 		"wisp":
 			_build_wisp()
 		"bubble":
-			body = _sprite(0, sprite_root)
-			var glow := _sprite(12, sprite_root)
+			body = _sprite(0, cosmetic)
+			var glow := _sprite(12, cosmetic)
 			glow.position.y = 4
-			seed = _sprite(8, sprite_root)
+			seed = _sprite(8, cosmetic)
 			seed.position.y = 4
 		"bee":
 			wings = _sprite(2, sprite_root)
@@ -74,9 +80,6 @@ func _ready() -> void:
 		"pool":
 			body = _sprite(6, sprite_root)
 			body.scale = Vector2.ONE / 0.75
-			ripple = _sprite(11, sprite_root)
-			ripple.position.y = -8
-			ripple.modulate = Color("#e9f4d7")
 		"flower":
 			body = _sprite(7, sprite_root)
 		"seed":
@@ -139,9 +142,12 @@ func refresh(time: float, z: float) -> void:
 	match kind:
 		"wisp":
 			breath_ring.value = progress * 100
+			sprite_root.rotation = lean if not reduced_motion else 0.0
+			breath_ring.tint_progress = Color("#e7c17b") if warning else Color.WHITE
 		"bubble":
 			sprite_root.position += Vector2(sin(phase) * 1.5, cos(phase * 0.7) * 1.5)
 			body.scale = Vector2.ONE * (1 + strain / 11.0)
+			body.modulate = Color("#efc6b9") if strain > 0.3 else Color.WHITE
 		"bee":
 			# Scale around the wing attachment rather than the body origin.
 			wings.position.y = -9
@@ -151,8 +157,6 @@ func refresh(time: float, z: float) -> void:
 			body.texture = texture(4 if active else 3)
 		"mote":
 			sprite_root.position.y += sin(phase * 2) * 3
-		"pool":
-			ripple.scale = Vector2.ONE * ((15 + sin(phase) * 2) / 24)
 		"seed":
 			sprite_root.position = Vector2.ZERO
 		"pop":
@@ -163,3 +167,34 @@ func refresh_pop() -> void:
 	for index in range(particles.size()):
 		particles[index].position = Vector2.from_angle(TAU * index / 12.0) * (8 + progress * 38)
 		particles[index].scale = Vector2.ONE * maxf(1.0 / 6.0, 1 - progress)
+
+
+func pulse(amount: float = 1.08, axis: int = -1) -> void:
+	if accent != null:
+		accent.kill()
+	cosmetic.scale = Vector2.ONE
+	if reduced_motion:
+		return
+	var target: Vector2 = Vector2.ONE * amount
+	if axis == 0:
+		target = Vector2(0.94, 1.06)
+	elif axis == 1:
+		target = Vector2(1.06, 0.94)
+	accent = create_tween()
+	accent.tween_property(cosmetic, "scale", target, 0.10)
+	accent.tween_property(cosmetic, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_SINE)
+
+
+func clear_accent() -> void:
+	if accent != null:
+		accent.kill()
+	cosmetic.scale = Vector2.ONE
+	sprite_root.rotation = 0
+
+
+func freeze_accent(value: bool) -> void:
+	if accent != null and accent.is_valid():
+		if value:
+			accent.pause()
+		else:
+			accent.play()

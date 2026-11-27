@@ -32,6 +32,11 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var ui = level.touch_controls
+	var settings_path: String = "user://presentation_settings.json"
+	var had_settings: bool = FileAccess.file_exists(settings_path)
+	var old_settings: String = FileAccess.get_file_as_string(settings_path) if had_settings else ""
+	level._set_preferences(false, false)
+	ui.set_preferences(false, false)
 	check(ui.size.x >= 360 and ui.size.y >= 640, "HUD fills the viewport")
 	check(ui.get_parent() is CanvasLayer, "HUD is camera independent")
 	check(ui.pause_button.position.x > ui.size.x / 2, "Pause is on the right")
@@ -48,6 +53,103 @@ func _run() -> void:
 	check(level.motes[0].body is Sprite2D and level.pool.body is Sprite2D, "Gems and pool use sprites")
 	check(level.pool.z_index < level.bubble_visual.z_index, "Pool renders beneath the bubble")
 	check(level.splash.gravity.y > 0 and level.splash.color.a == 1, "Water droplets use gravity and stay opaque")
+	check(level.feedback.LIMIT + level.pool_magic.amount + level.splash.amount + level.pop_visual.particles.size() + level.blow_particles.size() + level.TRAIL_LIMIT <= 64, "Combined particle and flower budget remains capped")
+	check(level.pool_magic.direction == Vector2.UP and level.pool_magic.spread == 0 and level.pool_magic.gravity == Vector2.ZERO, "Pool magic travels straight upward")
+	check(level.pool_magic.color.a == 1 and not level.pool_magic.emitting, "Pool magic is opaque and skips off-screen emission")
+	level._update_flower_trail()
+	check(not level.trail_roots[0].visible, "Stationary bubble creates no flower trail")
+	level.bubble_position += Vector2(0, -level.TRAIL_SPACING_MAX)
+	level._update_flower_trail()
+	check(level.trail_roots[0].visible and level.trail_roots[0].position.y > level.bubble_position.y, "Moving bubble leaves flowers behind it")
+	check(level.trail_roots[0].get_parent() == level.world and level.trail_roots[0].z_index == level.bubble_visual.z_index and not level.trail_roots[0].y_sort_enabled, "Flower groups Y-sort at their ground origins with actors")
+	check(level.trail_shadows[0].get_parent() == level.trail_roots[0] and level.trail_roots[0].get_child(0) == level.trail_shadows[0], "Sprite shadows render beneath their flowers in the same sorted group")
+	check(level.trail_flowers[0].modulate.a == 1, "Trail flowers remain opaque")
+	check(absf(level.trail_roots[0].position.x - level.bubble_position.x) <= level.BUBBLE_RADIUS, "Flowers scatter across the bubble width")
+	check(level.trail_spacing >= level.TRAIL_SPACING_MIN and level.trail_spacing <= level.TRAIL_SPACING_MAX, "Random flower spacing stays within bounds")
+	var flower_types: Dictionary = {}
+	level.trail_tweens[0].custom_step(0.15)
+	var flower_scale: Vector2 = level.trail_roots[0].scale
+	level._set_paused(true)
+	await create_timer(0.1).timeout
+	check(level.trail_roots[0].scale == flower_scale, "Pause freezes flower blooming")
+	level._set_paused(false)
+	level.trail_tweens[0].custom_step(6)
+	check(not level.trail_roots[0].visible and not level.trail_shadows[0].is_visible_in_tree(), "Trail flowers and shadows expire together")
+	for index in range(30):
+		level._bloom_trail_flower(level.bubble_position)
+		var current: int = (level.trail_index + level.TRAIL_LIMIT - 1) % level.TRAIL_LIMIT
+		flower_types[level.trail_flowers[current].texture.region.position.x] = true
+	check(level.trail_flowers.size() == level.TRAIL_LIMIT, "Repeated flowers reuse a bounded sprite pool")
+	check(level.trail_textures.size() == 4 and flower_types.size() > 1, "Trail mixes different flower shapes and palettes")
+	level._reset_level()
+	check(not level.trail_roots[0].visible and not level.trail_shadows[0].is_visible_in_tree() and level.trail_distance == 0, "Recovery clears flowers and shadows and resets spacing")
+	for repeat in range(10):
+		level.feedback.burst(level.wisp_position, Color(1, 1, 1, 0.2), 8)
+	var active_particles: int = 0
+	for particle in level.feedback.particles:
+		if particle.visible:
+			active_particles += 1
+		check(particle.modulate.a == 1, "Decorative particle opacity stays at one")
+	check(active_particles <= level.feedback.LIMIT, "Repeated effects cannot exceed pool capacity")
+	var particle_position: Vector2 = level.feedback.particles[0].position
+	level._set_paused(true)
+	level.feedback._process(0.5)
+	check(level.feedback.particles[0].position == particle_position, "Pause freezes feedback particles")
+	check(level.splash.speed_scale == 0, "Pause freezes gravity splash")
+	level._set_paused(false)
+	level.feedback._process(0.1)
+	check(level.feedback.particles[0].position != particle_position, "Resume continues feedback particles")
+	level._set_preferences(true, true)
+	check(level.feedback.muted and level.bubble_visual.reduced_motion, "Preferences reach sound and actor effects")
+	level.feedback.clear()
+	level.feedback.burst(level.wisp_position, Color.WHITE, 12)
+	active_particles = 0
+	for particle in level.feedback.particles:
+		active_particles += int(particle.visible)
+	check(active_particles == 4, "Reduced motion caps new bursts at four particles")
+	level.feedback.clear()
+	level._burst(Vector2(1000, -1000), Color.WHITE, 8)
+	check(not level.feedback.particles[0].visible, "Off-screen rewards do not start new particles")
+	level.bubble_visual.pulse()
+	check(level.bubble_visual.cosmetic.scale == Vector2.ONE, "Reduced motion suppresses squash")
+	level._camera_nudge()
+	check(level.camera.offset == Vector2.ZERO, "Reduced motion suppresses camera nudge")
+	level.feedback.unlocked = true
+	level.feedback.play("pickup")
+	check(not level.feedback.players[0].playing, "Muted feedback does not play audio")
+	level._load_preferences()
+	check(ui.reduced_motion and ui.muted, "Presentation settings persist")
+	level._set_preferences(false, false)
+	ui.set_preferences(false, false)
+	level._reset_level()
+	active_particles = 0
+	for particle in level.feedback.particles:
+		active_particles += int(particle.visible)
+	check(active_particles <= 6, "Restart clears old particles before shrine formation")
+	check(level.feedback.sounds.size() == 9, "Original lightweight sound palette is available")
+	level.feedback.clear()
+	level.feedback.unlocked = false
+	level.feedback.play("blow")
+	check(not level.feedback.players[0].playing, "Audio remains locked before interaction")
+	level.feedback.unlocked = true
+	level.feedback.clear()
+	level.feedback.play("pickup")
+	check(level.feedback.players[0].playing, "Unlocked audio plays an original cue")
+	level.feedback.play("pickup")
+	check(not level.feedback.players[1].playing, "Repeated cues are rate limited")
+	level.feedback.set_frozen(true)
+	check(level.feedback.players[0].stream_paused, "Backgrounding pauses active audio")
+	level.feedback.set_frozen(false)
+	level.feedback.clear()
+	var logical_wisp: Vector2 = level.wisp_position
+	var logical_view: Rect2 = level._view_rect()
+	level._set_camera_offset(Vector2(0, 2))
+	check(level.wisp_position == logical_wisp and level._view_rect() == logical_view, "Cosmetic camera offset does not change gameplay bounds or position")
+	level._set_camera_offset(Vector2.ZERO)
+	level.bubble_visual.pulse(1.04, 1)
+	level.bubble_visual.accent.custom_step(0.1)
+	check(level.bubble_visual.cosmetic.scale.x > 1 and level.bubble_visual.cosmetic.scale.y < 1, "Vertical collision squash follows the impact axis")
+	level.bubble_visual.clear_accent()
 	check(ui.stick_sprite is Sprite2D and ui.knob_sprite is Sprite2D, "Touch joystick uses sprites")
 	check(level.wisp_visual.breath_ring is TextureProgressBar, "Breath ring uses a radial texture control")
 	level.wisp_visual.progress = 0.5
@@ -80,6 +182,7 @@ func _run() -> void:
 	check(level.motes[0].phase == collected_phase, "Collected gem is not refreshed")
 	level.camera.position.y = 400
 	level._sync_visuals()
+	check(level.pool_magic.emitting and level.pool_magic.visible, "Pool emits magic when visible")
 	check(level.motes[4].phase == level.ambient_phase and level.pool.phase == level.ambient_phase, "Visuals refresh when entering the viewport")
 	level.checkpoint_index = 1
 	level._sync_visuals()
@@ -139,7 +242,24 @@ func _run() -> void:
 	level._physics_process(1)
 	check(level.camera.position == camera_before, "Pause freezes scrolling")
 	check(level.touch_move == Vector2.ZERO and not level.touch_blow, "Pause clears held controls")
+	await process_frame
+	await process_frame
+	check(ui.card.get_global_rect().end.y <= ui.size.y and ui.card.position.y >= 0, "Pause card fits portrait screen")
+	ui._touch(20, ui.motion_toggle.get_global_rect().get_center(), true)
+	check(ui.reduced_motion and level.reduced_motion, "Touch toggles reduced motion once")
+	ui._touch(21, ui.sound_toggle.get_global_rect().get_center(), true)
+	check(ui.muted and level.feedback.muted, "Touch toggles sound mute once")
+	level._set_preferences(false, false)
+	ui.set_preferences(false, false)
 	level._set_paused(false)
+	level.bubble_visual.pulse()
+	level.bubble_visual.accent.custom_step(0.1)
+	var paused_scale: Vector2 = level.bubble_visual.cosmetic.scale
+	level._set_paused(true)
+	await create_timer(0.1).timeout
+	check(level.bubble_visual.cosmetic.scale == paused_scale, "Pause freezes cosmetic actor tween")
+	level._set_paused(false)
+	level.bubble_visual.clear_accent()
 
 	level.wisp_position = Vector2(-1000, -1000)
 	level._clamp_player()
@@ -219,6 +339,14 @@ func _run() -> void:
 	level.bubble_position = level.pool.position
 	level._check_goal()
 	check(level.level_complete and not ui.overlay.visible, "Delivery delays the completion panel")
+	level._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(level.feedback.frozen and level.splash.speed_scale == 0, "Backgrounding freezes delivery effects")
+	check(level.pool_magic.speed_scale == 0, "Backgrounding freezes rising pool magic")
+	var delivery_elapsed: float = level.delivery_tween.get_total_elapsed_time()
+	await create_timer(0.15).timeout
+	check(is_equal_approx(level.delivery_tween.get_total_elapsed_time(), delivery_elapsed), "Finale timing does not advance while backgrounded")
+	level._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	check(not level.feedback.frozen and level.splash.speed_scale == 1, "Returning resumes delivery effects")
 	await create_timer(1.7).timeout
 	check(not level.bubble_visual.visible and level.seed_visual.visible, "Centered bubble pops and reveals the seed")
 	check(level.seed_visual.z_index > level.pool.z_index, "Delivery seed renders above water")
@@ -227,6 +355,10 @@ func _run() -> void:
 	check(level.splash.emitting, "Seed landing triggers the splash")
 	await create_timer(2.0).timeout
 	check(level.level_complete and ui.overlay.visible and not ui.resume_button.visible, "Delivery opens a completion panel")
+	check(ui.star_row.visible, "Completion displays earned stars")
+	await create_timer(0.85).timeout
+	check(ui.stars[0].modulate == Color("#e5bb61") and ui.stars[1].modulate == Color("#e5bb61") and ui.stars[2].modulate == Color("#849889"), "Only earned stars turn gold")
+	check(ui.card.get_global_rect().end.y <= ui.size.y, "Results card fits portrait screen")
 	check(FileAccess.file_exists(save_path), "Delivery persists results")
 	if existed:
 		var file := FileAccess.open(save_path, FileAccess.WRITE)
@@ -234,6 +366,11 @@ func _run() -> void:
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	level._reset_level()
+	if had_settings:
+		var settings_file := FileAccess.open(settings_path, FileAccess.WRITE)
+		settings_file.store_string(old_settings)
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(settings_path))
 
 	# Confirm a continuous bubble-width route through the authored tilemap.
 	var reached: Dictionary = {Vector2i(4, 55): true}
@@ -256,6 +393,19 @@ func _run() -> void:
 		level.props.show()
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(args[1] + "\\meadow.png")
+		level.bubble_position = level.motes[0].position
+		level._check_motes()
+		level._sync_visuals()
+		await create_timer(0.08).timeout
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(args[1] + "\\reward.png")
+		level._start_pop("Take a breath. Try again")
+		await create_timer(0.08).timeout
+		level.pop_visual.progress = 0.35
+		level.pop_visual.refresh_pop()
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(args[1] + "\\recovery.png")
+		level._reset_level()
 		level.camera.position.y = 1520
 		level.wisp_position = Vector2(220, 1740)
 		level.bubble_position = Vector2(220, 1660)
@@ -266,6 +416,24 @@ func _run() -> void:
 		await create_timer(0.3).timeout
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(args[1] + "\\pause.png")
+		level._set_paused(false)
+		level.camera.position.y = 320
+		level.bubble_position = level.pool.position
+		level._sync_visuals()
+		# Avoid changing the user's result save while capturing the finale.
+		var screenshot_save: String = FileAccess.get_file_as_string(save_path) if existed else ""
+		level._check_goal()
+		await create_timer(2.7).timeout
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(args[1] + "\\splash.png")
+		await create_timer(2.9).timeout
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(args[1] + "\\results.png")
+		if existed:
+			var screenshot_file := FileAccess.open(save_path, FileAccess.WRITE)
+			screenshot_file.store_string(screenshot_save)
+		else:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	print("Meadow MVP: %d checks, %d failures" % [checks, failures])
 	level.queue_free()
 	await process_frame

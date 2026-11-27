@@ -26,8 +26,35 @@ texture sprites; the breath meter uses a radial TextureProgressBar. The level
 has no custom `_draw()` callbacks or `queue_redraw()` calls. SVG atlases are
 rasterized at import, not drawn as vector geometry each frame.
 Pool delivery centers the bubble above the water, pops it, drops the seed,
-and triggers opaque gravity-driven droplets and expanding water ripples.
+and triggers opaque gravity-driven droplets. The pool has no yellow ring;
+eight opaque magic sparkles rise straight upward from its water, with no
+sideways spread or gravity. Emission is skipped off-screen and frozen on pause.
 Results appear two seconds after landing; collecting dew briefly pulses the bubble.
+
+Cozy feedback adds movement/blow lean, a low-breath warning, refill sparkles,
+directional bubble squash, shrine rings, pickup sparkles and a tiny camera nudge.
+Cosmetic transforms do not change collision or scrolling. The finale keeps its
+1.2-second centering, 0.4-second anticipation, one-second drop and two-second wait,
+then reveals only the earned stars in gold.
+Nine original soft SFX are generated once at startup, with four audio voices and
+retrigger limits; sound starts only after input. Pause-menu toggles for reduced
+motion and SFX mute persist separately in `user://presentation_settings.json`.
+Reduced motion disables lean, squash and camera nudges and limits new bursts to
+four sparkles. Across sparkle, pop, breath and water effects, the decorative
+particle budget is capped at 64. Particles stay opaque; rings can fade.
+Pause/backgrounding freezes effects and audio; recovery/restart clear accents.
+The bubble leaves small ground flowers at random 18-42 pixel travel intervals,
+spread across its 44-pixel width. Pink daisies, golden star flowers, lavender
+tulips and blue blossoms are randomly mixed. A pool of 12
+opaque sprites blooms behind it, disappears after roughly five seconds, and
+clears on recovery/restart. Stationary bubbles create no flowers. Trail growth
+uses tweens, freezes with the world, and is suppressed by reduced motion.
+Each flower and its sprite shadow share a ground-origin group, Y-sorted with
+actors and props; the shadow blooms and disappears with its flower.
+The 64-sprite/particle budget includes the flower trail.
+No custom drawing, full-screen glow, shaders or permanent trails were added.
+Compare performance on the same Android device/build; PC results do not establish
+the phone's frame rate.
 
 This is one playable MVP level, not the full multi-level campaign or Garden hub.
 
@@ -35,3 +62,5 @@ Run the regression checks with:
 `D:\apps\godot472\Godot_v4.7.2-stable_win64.exe --headless --path src --script res://Tests/meadow_tests.gd`
 They exercise simultaneous touch input, phone resizing, viewport bounds, tile
 collisions, enemies, checkpoint recovery, restart, delivery, and a viable route.
+They also cover particle limits/opacity, audio unlock/mute, effect lifecycle,
+preferences, portrait menu sizing, camera isolation and earned-star presentation.

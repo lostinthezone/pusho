@@ -4,6 +4,8 @@ signal move_changed(value: Vector2)
 signal blow_changed(value: bool)
 signal pause_pressed
 signal reset_pressed
+signal preferences_changed(reduced_motion: bool, muted: bool)
+signal interacted
 
 var stick_center := Vector2.ZERO
 var stick_home := Vector2.ZERO
@@ -32,6 +34,15 @@ var stick_sprite: Sprite2D
 var knob_sprite: Sprite2D
 var blow_sprite: Sprite2D
 var blow_label: Label
+var reduced_motion: bool = false
+var muted: bool = false
+var motion_toggle: CheckButton
+var sound_toggle: CheckButton
+var star_row: HBoxContainer
+var stars: Array[TextureRect] = []
+var stars_tween: Tween
+var counter_tween: Tween
+var fps_elapsed: float = 0.0
 
 
 func _ready() -> void:
@@ -132,9 +143,12 @@ func _build_menu() -> void:
 	overlay.color = Color(0.09, 0.17, 0.16, 0.78)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(center)
 	card = PanelContainer.new()
 	card.add_theme_stylebox_override("panel", _style(Color("#f3eed8"), Color("#b5c6a5"), 24))
-	overlay.add_child(card)
+	center.add_child(card)
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 16)
 	card.add_child(content)
@@ -156,12 +170,38 @@ func _build_menu() -> void:
 	menu_text.add_theme_font_size_override("font_size", 14)
 	menu_text.add_theme_color_override("font_color", Color("#62796b"))
 	content.add_child(menu_text)
+	star_row = HBoxContainer.new()
+	star_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	star_row.add_theme_constant_override("separation", 16)
+	content.add_child(star_row)
+	for index in range(3):
+		var star := TextureRect.new()
+		star.texture = preload("res://Assets/Art/result_star.svg")
+		star.custom_minimum_size = Vector2(32, 32)
+		star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		star_row.add_child(star)
+		stars.append(star)
 	resume_button = _button("Keep climbing")
 	content.add_child(resume_button)
 	resume_button.pressed.connect(func() -> void: pause_pressed.emit())
 	restart_button = _button("Restart level")
 	content.add_child(restart_button)
 	restart_button.pressed.connect(func() -> void: reset_pressed.emit())
+	motion_toggle = CheckButton.new()
+	motion_toggle.text = "Reduced motion"
+	sound_toggle = CheckButton.new()
+	sound_toggle.text = "Mute sound effects"
+	for toggle in [motion_toggle, sound_toggle]:
+		toggle.add_theme_color_override("font_color", Color("#314f49"))
+		content.add_child(toggle)
+	motion_toggle.toggled.connect(func(value: bool) -> void:
+		reduced_motion = value
+		preferences_changed.emit(reduced_motion, muted)
+	)
+	sound_toggle.toggled.connect(func(value: bool) -> void:
+		muted = value
+		preferences_changed.emit(reduced_motion, muted)
+	)
 	overlay.hide()
 
 
@@ -179,13 +219,15 @@ func _layout() -> void:
 		hint.position = Vector2(18, 68)
 		hint.size = Vector2(size.x - 36, 40)
 		var width: float = minf(300.0, size.x - 36.0)
-		card.position = Vector2((size.x - width) / 2, maxf(80, (size.y - 332) / 2))
-		card.size = Vector2(width, 332)
+		card.custom_minimum_size.x = width
 	_update_control_art()
 
 
-func _process(_delta: float) -> void:
-	fps_label.text = "%d FPS" % Engine.get_frames_per_second()
+func _process(delta: float) -> void:
+	fps_elapsed += delta
+	if fps_elapsed >= 0.25:
+		fps_elapsed = 0
+		fps_label.text = "%d FPS" % Engine.get_frames_per_second()
 
 
 func clear_input() -> void:
@@ -199,27 +241,56 @@ func clear_input() -> void:
 	_update_control_art()
 
 
-func set_paused(value: bool, complete: bool = false, summary: String = "") -> void:
+func set_paused(value: bool, complete: bool = false, summary: String = "", earned: int = 0) -> void:
 	clear_input()
 	paused = value
 	overlay.visible = value
 	pause_button.visible = not value
+	if stars_tween != null:
+		stars_tween.kill()
+	star_row.visible = complete
 	if value:
 		menu_title.text = "Seed delivered!" if complete else "A quiet moment"
 		menu_text.text = summary if complete else "Your bubble is safe while paused.\nTake a breath, then keep climbing."
 		resume_button.visible = not complete
 		restart_button.text = "Play again" if complete else "Restart level"
+		for index in range(stars.size()):
+			stars[index].modulate = Color("#849889")
+		if complete:
+			stars_tween = create_tween()
+			for index in range(clampi(earned, 0, 3)):
+				stars_tween.tween_property(stars[index], "modulate", Color("#e5bb61"), 0.1 if reduced_motion else 0.25)
+		_layout()
 		if panel_tween != null:
 			panel_tween.kill()
 		card.modulate.a = 0.0
 		panel_tween = create_tween()
-		panel_tween.tween_property(card, "modulate:a", 1.0, 0.18)
+		panel_tween.tween_property(card, "modulate:a", 1.0, 0.1 if reduced_motion else 0.18)
 	_update_control_art()
 
 
+func set_preferences(motion: bool, mute: bool) -> void:
+	reduced_motion = motion
+	muted = mute
+	motion_toggle.set_pressed_no_signal(motion)
+	sound_toggle.set_pressed_no_signal(mute)
+
+
+func pickup_tick() -> void:
+	if counter_tween != null:
+		counter_tween.kill()
+	header.modulate = Color("#ffdf8e")
+	counter_tween = create_tween()
+	counter_tween.tween_property(header, "modulate", Color.WHITE, 0.3)
+
+
 func update_status(motes: int, total: int, checkpoint: int, text: String) -> void:
-	header.text = "MEADOW FOOT   |   Dew %d / %d" % [motes, total]
-	hint.text = "Shrine %d   -   %s" % [checkpoint + 1, text]
+	var heading: String = "MEADOW FOOT   |   Dew %d / %d" % [motes, total]
+	var status: String = "Shrine %d   -   %s" % [checkpoint + 1, text]
+	if header.text != heading:
+		header.text = heading
+	if hint.text != status:
+		hint.text = status
 
 
 func _input(event: InputEvent) -> void:
@@ -233,6 +304,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _touch(index: int, point: Vector2, pressed: bool) -> void:
+	if pressed:
+		interacted.emit()
 	if not pressed:
 		if index == stick_touch:
 			stick_touch = -1
@@ -244,6 +317,10 @@ func _touch(index: int, point: Vector2, pressed: bool) -> void:
 			blow_active = false
 			blow_changed.emit(false)
 	elif paused:
+		for toggle: CheckButton in [motion_toggle, sound_toggle]:
+			if toggle.get_global_rect().has_point(point):
+				toggle.button_pressed = not toggle.button_pressed
+				return
 		for button: Button in [resume_button, restart_button]:
 			if button.visible and button.get_global_rect().has_point(point):
 				button.pressed.emit()

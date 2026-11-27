@@ -3,6 +3,7 @@ extends Node2D
 const Query = preload("res://Scenes/Level/tile_query.gd")
 const Visual = preload("res://Scenes/Level/actor_visual.gd")
 const HUD = preload("res://Scenes/Level/touch_controls.gd")
+const Feedback = preload("res://Scenes/Level/cozy_feedback.gd")
 const TILE_SIZE: float = 40.0
 const LEVEL_HEIGHT: float = 2400.0
 const MOVE_SPEED: float = 220.0
@@ -30,8 +31,18 @@ var pop_visual: Visual
 var seed_visual: Visual
 var delivery_tween: Tween
 var splash: CPUParticles2D
-var splash_tween: Tween
-var pickup_tween: Tween
+var pool_magic: CPUParticles2D
+var feedback: Feedback
+var camera_tween: Tween
+var shrine_tween: Tween
+var ring_tween: Tween
+var shrine_ring: Sprite2D
+var reduced_motion: bool = false
+var sfx_muted: bool = false
+var was_blowing: bool = false
+var warned_low: bool = false
+var was_empty: bool = false
+var backgrounded: bool = false
 var blow_line: Sprite2D
 var blow_particles: Array[Sprite2D] = []
 var blow_effect: Node2D
@@ -66,6 +77,19 @@ var checkpoint_motes: Array[int] = []
 var enemies: Array[Visual] = []
 var enemy_origins: Array[Vector2] = [Vector2(180, 1620), Vector2(180, 1160), Vector2(180, 720)]
 var pool: Visual
+const TRAIL_LIMIT: int = 12
+const TRAIL_SPACING_MIN: float = 18.0
+const TRAIL_SPACING_MAX: float = 42.0
+const TRAIL_ATLAS = preload("res://Assets/Art/trail_flowers.svg")
+var trail_textures: Array[AtlasTexture] = []
+var trail_flowers: Array[Sprite2D] = []
+var trail_roots: Array[Node2D] = []
+var trail_shadows: Array[Sprite2D] = []
+var trail_tweens: Array[Tween] = []
+var trail_previous: Vector2
+var trail_distance: float = 0.0
+var trail_spacing: float = randf_range(TRAIL_SPACING_MIN, TRAIL_SPACING_MAX)
+var trail_index: int = 0
 
 
 func _ready() -> void:
@@ -73,6 +97,7 @@ func _ready() -> void:
 	_build_actors()
 	_build_effects()
 	_build_hud()
+	_load_preferences()
 	_add_input_bindings()
 	get_viewport().size_changed.connect(_on_viewport_resized)
 	_on_viewport_resized()
@@ -149,6 +174,29 @@ func _build_actors() -> void:
 	pop_visual.visible = false
 	seed_visual = _actor("seed", pool.position)
 	seed_visual.hide()
+	trail_previous = bubble_position
+	for index in range(4):
+		var texture := AtlasTexture.new()
+		texture.atlas = TRAIL_ATLAS
+		texture.region = Rect2(index * 32, 0, 32, 40)
+		trail_textures.append(texture)
+	for index in range(TRAIL_LIMIT):
+		var root := Node2D.new()
+		world.add_child(root)
+		var shadow := Sprite2D.new()
+		shadow.texture = Visual.texture(9)
+		shadow.position = Vector2(1, 2)
+		shadow.scale = Vector2(0.55, 0.65)
+		root.add_child(shadow)
+		var flower := Sprite2D.new()
+		flower.texture = trail_textures[0]
+		flower.offset.y = -14
+		root.add_child(flower)
+		root.hide()
+		trail_roots.append(root)
+		trail_shadows.append(shadow)
+		trail_flowers.append(flower)
+		trail_tweens.append(null)
 
 
 func _build_hud() -> void:
@@ -156,11 +204,20 @@ func _build_hud() -> void:
 	$HUD.add_child(touch_controls)
 	touch_controls.move_changed.connect(func(value: Vector2) -> void: touch_move = value)
 	touch_controls.blow_changed.connect(func(value: bool) -> void: touch_blow = value)
-	touch_controls.pause_pressed.connect(func() -> void: _set_paused(not paused))
+	touch_controls.pause_pressed.connect(_toggle_pause)
 	touch_controls.reset_pressed.connect(_reset_level)
+	touch_controls.interacted.connect(func() -> void: feedback.unlocked = true)
+	touch_controls.preferences_changed.connect(_set_preferences)
 
 
 func _build_effects() -> void:
+	feedback = Feedback.new()
+	add_child(feedback)
+	shrine_ring = Sprite2D.new()
+	shrine_ring.texture = Visual.texture(11)
+	shrine_ring.modulate = Color("#fff1b5")
+	shrine_ring.hide()
+	add_child(shrine_ring)
 	splash = CPUParticles2D.new()
 	splash.name = "WaterSplash"
 	splash.emitting = false
@@ -178,6 +235,24 @@ func _build_effects() -> void:
 	splash.texture = Visual.texture(10)
 	splash.color = Color("#b7ecea")
 	add_child(splash)
+	pool_magic = CPUParticles2D.new()
+	pool_magic.name = "PoolMagic"
+	pool_magic.position = pool.position + Vector2(0, -8)
+	pool_magic.amount = 8
+	pool_magic.lifetime = 1.8
+	pool_magic.direction = Vector2.UP
+	pool_magic.spread = 0
+	pool_magic.gravity = Vector2.ZERO
+	pool_magic.initial_velocity_min = 22
+	pool_magic.initial_velocity_max = 35
+	pool_magic.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	pool_magic.emission_rect_extents = Vector2(40, 5)
+	pool_magic.texture = Visual.texture(10)
+	pool_magic.color = Color("#d9fced")
+	pool_magic.scale_amount_min = 0.3
+	pool_magic.scale_amount_max = 0.6
+	pool_magic.emitting = false
+	add_child(pool_magic)
 	blow_effect = Node2D.new()
 	blow_effect.z_index = -1
 	add_child(blow_effect)
@@ -214,6 +289,7 @@ func _update_effects() -> void:
 	for index in range(blow_particles.size()):
 		var t: float = fposmod(ambient_phase * 0.8 + index * 0.25, 1)
 		blow_particles[index].position = start.lerp(end, t)
+		blow_particles[index].scale = Vector2.ONE * (0.35 + breath / BREATH_FULL * 0.32)
 
 
 func _add_input_bindings() -> void:
@@ -226,7 +302,8 @@ func _add_input_bindings() -> void:
 
 func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("pause"):
-		_set_paused(not paused)
+		feedback.unlocked = true
+		_toggle_pause()
 	if paused or level_complete:
 		return
 	ambient_phase += delta * 1.8
@@ -243,6 +320,7 @@ func _physics_process(delta: float) -> void:
 	_update_wisp(delta)
 	_update_bubble(delta)
 	if pop_age < 0:
+		_update_flower_trail()
 		_check_checkpoints()
 		_check_motes()
 		_check_goal()
@@ -250,6 +328,30 @@ func _physics_process(delta: float) -> void:
 		_clamp_player()
 	_sync_visuals()
 	_update_effects()
+	_update_breath_feedback()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed or event is InputEventMouseButton and event.pressed:
+		feedback.unlocked = true
+
+
+func _update_breath_feedback() -> void:
+	var blowing: bool = _blowing()
+	if blowing and not was_blowing and bubble_position.distance_to(wisp_position) < BLOW_RANGE:
+		feedback.play("blow")
+		_burst(wisp_position - Vector2(0, 34), Color("#d9fced"), 4)
+	if breath < BREATH_FULL * 0.2 and not warned_low:
+		feedback.play("warning")
+		warned_low = true
+	if breath < BREATH_FULL:
+		was_empty = true
+	elif was_empty:
+		feedback.play("refill")
+		_burst(wisp_position - Vector2(0, 34), Color("#d9fced"), 4)
+		was_empty = false
+		warned_low = false
+	was_blowing = blowing
 
 
 func _update_wisp(delta: float) -> void:
@@ -301,6 +403,8 @@ func _update_bubble(delta: float) -> void:
 			camera_started = true
 			bubble_velocity += direction.normalized() * BLOW_ACCELERATION * (1 - distance / BLOW_RANGE) * delta
 			close_blow_time = close_blow_time + delta if distance < 20 else 0.0
+			if close_blow_time > 0.25:
+				feedback.play("warning")
 			if close_blow_time >= 0.6:
 				_start_pop("Too close! Give the bubble space")
 				return
@@ -325,6 +429,8 @@ func _update_bubble(delta: float) -> void:
 				hit = true
 		if hit:
 			bubble_velocity[axis] *= -0.6
+			if absf(movement[axis]) > 0.1:
+				bubble_visual.pulse(1.04, axis)
 		else:
 			bubble_position = next
 	bubble_position.y = clampf(bubble_position.y, 40, LEVEL_HEIGHT - BUBBLE_RADIUS)
@@ -348,9 +454,16 @@ func _check_checkpoints() -> void:
 			checkpoint_position = checkpoint_positions[index]
 			checkpoint_motes = collected_motes.duplicate()
 			message = "Checkpoint saved"
-			var tween := create_tween()
-			tween.tween_property(shrines[index], "modulate", Color("#fff4b6"), 0.18)
-			tween.tween_property(shrines[index], "modulate", Color.WHITE, 0.35)
+			if shrine_tween != null:
+				shrine_tween.kill()
+			for shrine in shrines:
+				shrine.modulate = Color.WHITE
+			shrine_tween = create_tween()
+			shrine_tween.tween_property(shrines[index], "modulate", Color("#fff4b6"), 0.18)
+			shrine_tween.tween_property(shrines[index], "modulate", Color.WHITE, 0.35)
+			feedback.play("checkpoint")
+			_burst(shrines[index].position - Vector2(0, 18), Color("#fff1b5"), 10)
+			_shrine_ring(shrines[index].position)
 			break
 
 
@@ -360,12 +473,10 @@ func _check_motes() -> void:
 			collected_motes.append(index)
 			motes[index].hide()
 			message = "Dew collected"
-			if pickup_tween != null:
-				pickup_tween.kill()
-			bubble_visual.scale = Vector2.ONE
-			pickup_tween = create_tween()
-			pickup_tween.tween_property(bubble_visual, "scale", Vector2.ONE * 1.08, 0.1)
-			pickup_tween.tween_property(bubble_visual, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_SINE)
+			feedback.play("pickup")
+			_burst(motes[index].position - Vector2(0, 12), Color("#fff1b5"), 8)
+			touch_controls.pickup_tick()
+			bubble_visual.pulse()
 
 
 func _check_goal() -> void:
@@ -373,8 +484,7 @@ func _check_goal() -> void:
 		level_complete = true
 		bubble_velocity = Vector2.ZERO
 		world.process_mode = Node.PROCESS_MODE_DISABLED
-		if pickup_tween != null:
-			pickup_tween.kill()
+		bubble_visual.clear_accent()
 		bubble_visual.scale = Vector2.ONE
 		# Arrival uses explicit layering rather than the pool's ground Y.
 		bubble_visual.z_index = 1
@@ -411,10 +521,13 @@ func _check_goal() -> void:
 			pop_visual.hide()
 			seed_visual.hide()
 			_splash_pool(center)
+			feedback.play("splash")
+			_burst(center, Color("#fff1b5"), 8)
 		)
 		delivery_tween.tween_interval(2.0)
 		delivery_tween.tween_callback(func() -> void:
-			touch_controls.set_paused(true, true, "%d / 3 stars   |   Dew %d / %d\n%d pops. Your seed is planted." % [stars, collected_motes.size(), motes.size(), pop_count])
+			feedback.play("delivery")
+			touch_controls.set_paused(true, true, "%d / 3 stars   |   Dew %d / %d\n%d pops. Your seed is planted." % [stars, collected_motes.size(), motes.size(), pop_count], stars)
 		)
 
 
@@ -422,13 +535,6 @@ func _splash_pool(center: Vector2) -> void:
 	splash.position = center
 	splash.restart()
 	splash.emitting = true
-	if splash_tween != null:
-		splash_tween.kill()
-	pool.ripple.scale = Vector2.ONE * 0.4
-	pool.ripple.modulate = Color("#e9f4d7")
-	splash_tween = create_tween().set_parallel(true)
-	splash_tween.tween_property(pool.ripple, "scale", Vector2(2.1, 0.85), 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	splash_tween.tween_property(pool.ripple, "modulate:a", 0.0, 0.8)
 
 
 func _save_result(stars: int) -> void:
@@ -461,6 +567,10 @@ func _start_pop(reason: String) -> void:
 		return
 	pop_age = 0
 	pop_count += 1
+	bubble_visual.clear_accent()
+	bubble_visual.scale = Vector2.ONE
+	feedback.play("pop")
+	_camera_nudge()
 	bubble_velocity = Vector2.ZERO
 	bubble_visual.hide()
 	pop_visual.position = bubble_position - Vector2(0, 12)
@@ -474,16 +584,21 @@ func _start_pop(reason: String) -> void:
 
 
 func _respawn_at_checkpoint() -> void:
+	_clear_feedback()
 	pop_age = -1
 	pop_visual.hide()
 	bubble_visual.show()
 	wisp_position = checkpoint_position
 	wisp_velocity = Vector2.ZERO
 	bubble_position = checkpoint_position + Vector2(0, -18)
+	trail_previous = bubble_position
 	wisp_position = checkpoint_position + Vector2(0, 60)
 	bubble_velocity = Vector2.ZERO
 	breath = BREATH_FULL
 	breath_exhausted = false
+	was_blowing = false
+	warned_low = false
+	was_empty = false
 	close_blow_time = 0
 	collected_motes = checkpoint_motes.duplicate()
 	for index in range(motes.size()):
@@ -495,26 +610,107 @@ func _respawn_at_checkpoint() -> void:
 	_clamp_player()
 	_sync_visuals()
 	_update_effects()
+	bubble_visual.pulse(1.06)
+	_burst(checkpoint_position - Vector2(0, 18), Color("#d9fced"), 6)
+
+
+func _toggle_pause() -> void:
+	feedback.unlocked = true
+	if not paused:
+		feedback.play("tap")
+	_set_paused(not paused)
+	if not paused:
+		feedback.play("tap")
 
 
 func _set_paused(value: bool) -> void:
 	if level_complete:
 		return
 	paused = value
+	feedback.set_frozen(value)
+	splash.speed_scale = 0.0 if value else 1.0
+	pool_magic.speed_scale = 0.0 if value else 1.0
+	for tween in [shrine_tween, ring_tween, camera_tween, touch_controls.counter_tween]:
+		if tween != null and tween.is_valid():
+			if value:
+				tween.pause()
+			else:
+				tween.play()
+	wisp_visual.freeze_accent(value)
+	bubble_visual.freeze_accent(value)
 	touch_controls.set_paused(value)
 	world.process_mode = Node.PROCESS_MODE_DISABLED if value else Node.PROCESS_MODE_INHERIT
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and not level_complete:
-		_set_paused(true)
+	if not is_node_ready():
+		return
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		backgrounded = true
+		if not level_complete:
+			_set_paused(true)
+			_freeze_menu(true)
+		else:
+			_freeze_delivery(true)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and backgrounded:
+		backgrounded = false
+		if level_complete:
+			_freeze_delivery(false)
+		else:
+			_freeze_menu(false)
+
+
+func _freeze_menu(value: bool) -> void:
+	for tween in [touch_controls.panel_tween, touch_controls.stars_tween]:
+		if tween != null and tween.is_valid():
+			if value:
+				tween.pause()
+			else:
+				tween.play()
+
+
+func _freeze_delivery(value: bool) -> void:
+	feedback.set_frozen(value)
+	splash.speed_scale = 0 if value else 1
+	pool_magic.speed_scale = 0 if value else 1
+	_freeze_menu(value)
+	for tween in [delivery_tween, ring_tween, shrine_tween, camera_tween, touch_controls.counter_tween]:
+		if tween != null and tween.is_valid():
+			if value:
+				tween.pause()
+			else:
+				tween.play()
+
+
+func _clear_feedback() -> void:
+	feedback.clear()
+	for index in range(TRAIL_LIMIT):
+		if trail_tweens[index] != null:
+			trail_tweens[index].kill()
+		trail_roots[index].hide()
+	trail_distance = 0
+	trail_spacing = randf_range(TRAIL_SPACING_MIN, TRAIL_SPACING_MAX)
+	trail_index = 0
+	for tween in [camera_tween, shrine_tween, ring_tween]:
+		if tween != null:
+			tween.kill()
+	camera.offset = Vector2.ZERO
+	shrine_ring.hide()
+	wisp_visual.clear_accent()
+	bubble_visual.clear_accent()
+	for shrine in shrines:
+		shrine.modulate = Color.WHITE
+	if touch_controls.counter_tween != null:
+		touch_controls.counter_tween.kill()
+	touch_controls.header.modulate = Color.WHITE
 
 
 func _reset_level() -> void:
-	if splash_tween != null:
-		splash_tween.kill()
-	if pickup_tween != null:
-		pickup_tween.kill()
+	feedback.set_frozen(false)
+	splash.speed_scale = 1
+	pool_magic.speed_scale = 1
+	pool_magic.restart()
+	pool_magic.emitting = false
 	splash.emitting = false
 	splash.restart()
 	splash.emitting = false
@@ -522,7 +718,6 @@ func _reset_level() -> void:
 	seed_visual.z_index = 0
 	pop_visual.z_index = 0
 	bubble_visual.scale = Vector2.ONE
-	pool.ripple.modulate = Color("#e9f4d7")
 	if delivery_tween != null:
 		delivery_tween.kill()
 	seed_visual.hide()
@@ -541,6 +736,7 @@ func _reset_level() -> void:
 	_update_enemies()
 	touch_controls.set_paused(false)
 	_respawn_at_checkpoint()
+	feedback.play("tap")
 	message = "Stand below the bubble and hold Blow"
 	_sync_visuals()
 
@@ -553,6 +749,8 @@ func _visual_on_screen(visual: Visual) -> bool:
 func _sync_visuals() -> void:
 	wisp_visual.position = wisp_position
 	wisp_visual.progress = breath / BREATH_FULL
+	wisp_visual.lean = clampf(wisp_velocity.x / MOVE_SPEED * 0.08 + (0.025 if _blowing() else 0.0), -0.1, 0.1)
+	wisp_visual.warning = breath < BREATH_FULL * 0.2
 	if _visual_on_screen(wisp_visual):
 		wisp_visual.refresh(ambient_phase, WISP_HOVER_HEIGHT)
 	bubble_visual.position = bubble_position
@@ -573,6 +771,139 @@ func _sync_visuals() -> void:
 	for enemy in enemies:
 		if _visual_on_screen(enemy):
 			enemy.refresh(ambient_phase, 14)
-	if _visual_on_screen(pool):
+	var pool_visible: bool = _visual_on_screen(pool)
+	pool_magic.visible = pool_visible
+	pool_magic.emitting = pool_visible
+	pool_magic.set_process(pool_visible)
+	if pool_visible:
 		pool.refresh(ambient_phase, 0)
 	touch_controls.update_status(collected_motes.size(), motes.size(), checkpoint_index, message)
+
+
+func _burst(point: Vector2, color: Color, count: int) -> void:
+	if _view_rect().grow(60).has_point(point):
+		feedback.burst(point, color, count)
+
+
+func _update_flower_trail() -> void:
+	var movement: Vector2 = bubble_position - trail_previous
+	var distance: float = movement.length()
+	if distance > 160:
+		trail_previous = bubble_position
+		trail_distance = 0
+		trail_spacing = randf_range(TRAIL_SPACING_MIN, TRAIL_SPACING_MAX)
+		return
+	if distance <= 0:
+		return
+	var direction: Vector2 = movement / distance
+	var step: float = trail_spacing - trail_distance
+	var last_step: float = -trail_distance
+	while step <= distance:
+		var point: Vector2 = trail_previous + direction * (step - 24)
+		point += direction.orthogonal() * randf_range(-BUBBLE_RADIUS, BUBBLE_RADIUS)
+		if _view_rect().grow(40).has_point(point) and _body_clear(point, 8, 0):
+			_bloom_trail_flower(point)
+		last_step = step
+		trail_spacing = randf_range(TRAIL_SPACING_MIN, TRAIL_SPACING_MAX)
+		step += trail_spacing
+	trail_distance = distance - last_step
+	trail_previous = bubble_position
+
+
+func _bloom_trail_flower(point: Vector2) -> void:
+	var flower: Sprite2D = trail_flowers[trail_index]
+	var root: Node2D = trail_roots[trail_index]
+	if trail_tweens[trail_index] != null:
+		trail_tweens[trail_index].kill()
+	root.position = point
+	flower.texture = trail_textures[randi_range(0, trail_textures.size() - 1)]
+	flower.rotation = randf_range(-0.12, 0.12)
+	var size: Vector2 = Vector2.ONE * randf_range(0.6, 0.85)
+	root.scale = size if reduced_motion else Vector2.ONE * 0.1
+	root.show()
+	var tween: Tween = root.create_tween()
+	if not reduced_motion:
+		tween.tween_property(root, "scale", size, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_interval(4.5)
+	if not reduced_motion:
+		tween.tween_property(root, "scale", Vector2.ONE * 0.1, 0.4)
+	tween.tween_callback(root.hide)
+	trail_tweens[trail_index] = tween
+	trail_index = (trail_index + 1) % TRAIL_LIMIT
+
+
+func _shrine_ring(point: Vector2) -> void:
+	if reduced_motion:
+		return
+	if ring_tween != null:
+		ring_tween.kill()
+	shrine_ring.position = point
+	shrine_ring.scale = Vector2(0.5, 0.2)
+	shrine_ring.modulate = Color("#fff1b5")
+	shrine_ring.show()
+	ring_tween = create_tween().set_parallel(true)
+	ring_tween.tween_property(shrine_ring, "scale", Vector2(1.7, 0.65), 0.6)
+	ring_tween.tween_property(shrine_ring, "modulate:a", 0.0, 0.6)
+	ring_tween.chain().tween_callback(shrine_ring.hide)
+
+
+func _camera_nudge() -> void:
+	if reduced_motion:
+		return
+	if camera_tween != null:
+		camera_tween.kill()
+	camera_tween = create_tween()
+	camera_tween.tween_method(_set_camera_offset, Vector2.ZERO, Vector2(0, 2), 0.08)
+	camera_tween.tween_method(_set_camera_offset, Vector2(0, 2), Vector2.ZERO, 0.18)
+
+
+func _set_camera_offset(offset: Vector2) -> void:
+	var view: Rect2 = _view_rect()
+	var lower: float = maxf(wisp_position.y - (view.end.y - 16), -view.position.y)
+	var upper: float = minf(wisp_position.y - (view.position.y + WISP_HOVER_HEIGHT + 52), LEVEL_HEIGHT - view.end.y)
+	camera.offset = Vector2(0, clampf(offset.y, lower, upper)) if lower <= upper else Vector2.ZERO
+
+
+func _set_preferences(motion: bool, mute: bool) -> void:
+	reduced_motion = motion
+	sfx_muted = mute
+	feedback.reduced_motion = motion
+	feedback.set_muted(mute)
+	wisp_visual.reduced_motion = motion
+	bubble_visual.reduced_motion = motion
+	if motion:
+		wisp_visual.clear_accent()
+		bubble_visual.clear_accent()
+		if camera_tween != null:
+			camera_tween.kill()
+		camera.offset = Vector2.ZERO
+		if ring_tween != null:
+			ring_tween.kill()
+		shrine_ring.hide()
+	var file := FileAccess.open("user://presentation_settings.json", FileAccess.WRITE)
+	if file == null:
+		push_error("Could not save presentation settings: %s" % error_string(FileAccess.get_open_error()))
+		return
+	file.store_string(JSON.stringify({"reduced_motion": motion, "muted": mute}))
+	file.flush()
+	if file.get_error() != OK:
+		push_error("Could not write presentation settings: %s" % error_string(file.get_error()))
+
+
+func _load_preferences() -> void:
+	if FileAccess.file_exists("user://presentation_settings.json"):
+		var file := FileAccess.open("user://presentation_settings.json", FileAccess.READ)
+		if file == null:
+			push_error("Could not read presentation settings: %s" % error_string(FileAccess.get_open_error()))
+			return
+		var data: Variant = JSON.parse_string(file.get_as_text())
+		if data is Dictionary and data.get("reduced_motion") is bool and data.get("muted") is bool:
+			reduced_motion = data.reduced_motion
+			sfx_muted = data.muted
+		else:
+			push_error("Invalid presentation settings; using defaults.")
+	feedback.reduced_motion = reduced_motion
+	feedback.set_muted(sfx_muted)
+	wisp_visual.reduced_motion = reduced_motion
+	bubble_visual.reduced_motion = reduced_motion
+	touch_controls.set_preferences(reduced_motion, sfx_muted)
